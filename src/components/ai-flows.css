@@ -4,6 +4,8 @@
   --flow-line: rgba(255, 255, 255, 0.08);
   --flow-muted: rgba(255, 255, 255, 0.5);
   --flow-card: #161616;
+  /* Fonte dos títulos e textos: TASA Orbiter (OFL), carregada pelo site */
+  --flow-display: var(--font-tasa-orbiter), var(--font-halenoir), sans-serif;
   /* Fonte dos dados técnicos: Inter Display (Inter com tamanho óptico 32), carregada pelo site */
   --flow-mono: var(--font-inter-display), "Inter", system-ui, sans-serif;
   --flow-gutter: max(34px, calc((100vw - 1120px) / 2));
@@ -36,7 +38,7 @@
 
 .portfolio-flows-eyebrow,
 .flow-slide-count {
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: 12px;
   font-weight: 400;
   text-transform: uppercase;
@@ -47,7 +49,7 @@
 
 .portfolio-flows-title {
   margin: 0;
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: clamp(32px, 3.5vw, 42px);
   font-weight: 400;
   text-transform: uppercase;
@@ -57,9 +59,9 @@
 
 .portfolio-flows-lead {
   margin: 0;
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: 14.5px;
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1.6;
   color: rgba(255, 255, 255, 0.6);
 }
@@ -74,7 +76,7 @@
   border-radius: 99px;
   background: transparent;
   color: #ffffff;
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -156,7 +158,7 @@
   border-radius: 99px;
   background: transparent;
   color: rgba(255, 255, 255, 0.65);
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: 12px;
   cursor: pointer;
   transition: border-color 200ms ease, color 200ms ease;
@@ -354,7 +356,7 @@
 
 .flow-slide-title {
   margin: 0;
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: 22px;
   font-weight: 500;
   color: #ffffff;
@@ -362,9 +364,9 @@
 
 .flow-slide-text {
   margin: 0;
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: 14px;
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1.6;
   color: var(--flow-muted);
 }
@@ -502,7 +504,7 @@
 }
 
 .gnode-title {
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.25;
@@ -718,9 +720,9 @@
   display: flex;
   gap: 10px;
   align-items: baseline;
-  font-family: var(--font-halenoir);
+  font-family: var(--flow-display);
   font-size: 12.5px;
-  font-weight: 300;
+  font-weight: 400;
   color: rgba(255, 255, 255, 0.55);
   min-width: 0;
 }

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./ai-flows.css";
 
 // Inter no tamanho óptico Display (opsz 32): dados técnicos dos diagramas
@@ -10,6 +11,14 @@ const interDisplay = Inter({
   subsets: ["latin"],
   axes: ["opsz"],
   variable: "--font-inter-display",
+  display: "swap",
+});
+
+// TASA Orbiter (SIL OFL 1.1, licença em ./fonts/TASAOrbiter-OFL.txt): títulos e textos da seção
+const tasaOrbiter = localFont({
+  src: "./fonts/TASAOrbiter-VariableFont_wght.ttf",
+  weight: "400 800",
+  variable: "--font-tasa-orbiter",
   display: "swap",
 });
 
@@ -590,7 +599,7 @@ export default function AiFlows({ lang }: { lang: Lang }) {
   const to = reduce ? { opacity: 1 } : { opacity: 1, transform: "translateY(0px)" };
 
   return (
-    <section className={`portfolio-flows ${interDisplay.variable}`} id="ia" aria-labelledby="flows-title">
+    <section className={`portfolio-flows ${interDisplay.variable} ${tasaOrbiter.variable}`} id="ia" aria-labelledby="flows-title">
       <motion.div
         className="portfolio-flows-head"
         initial={from}
