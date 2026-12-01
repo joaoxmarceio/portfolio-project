@@ -87,5 +87,8 @@ if (fs.existsSync(pastaMin)) {
   })(pastaMin);
 }
 
-fs.writeFileSync(saidaMapa, JSON.stringify(mapa, null, 1) + '\n');
+// Só regrava o mapa se algo mudou (senão o git acusa alteração a cada build).
+const novo = JSON.stringify(mapa, null, 1) + '\n';
+const atual = fs.existsSync(saidaMapa) ? fs.readFileSync(saidaMapa, 'utf8').replace(/\r\n/g, '\n') : '';
+if (novo !== atual) fs.writeFileSync(saidaMapa, novo);
 console.log(`miniaturas: ${Object.keys(mapa).length} no mapa, ${feitas} geradas agora`);
