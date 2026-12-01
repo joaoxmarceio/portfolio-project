@@ -21,7 +21,7 @@ const LARGURA = 1000;
 const QUALIDADE = 74;
 
 // Quais imagens ganham miniatura.
-const PASTAS = ['PARALLAX POSTERS', 'POSTERS CAROUSEL'];
+const PASTAS = ['PARALLAX POSTERS', 'POSTERS CAROUSEL', 'ia'];
 const AVULSAS = ['/joaomarcelo-profile.jpg'];
 const CAPAS_EM = 'src/components/ProjectsShowcase.tsx'; // campos img: '...'
 

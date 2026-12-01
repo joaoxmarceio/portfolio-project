@@ -323,6 +323,36 @@
   "h": 1250,
   "hash": "6310cfa6c816"
  },
+ "/ia/cartoes-3d-folha.png": {
+  "src": "/_min/ia/cartoes-3d-folha.webp",
+  "w": 1000,
+  "h": 338,
+  "hash": "20d8706ae62d"
+ },
+ "/ia/cartoes-3d-poster.jpg": {
+  "src": "/_min/ia/cartoes-3d-poster.webp",
+  "w": 960,
+  "h": 540,
+  "hash": "77f2ee437acb"
+ },
+ "/ia/construcao-poster.jpg": {
+  "src": "/_min/ia/construcao-poster.webp",
+  "w": 960,
+  "h": 540,
+  "hash": "578185b99fd9"
+ },
+ "/ia/construcao-prancha-AB.png": {
+  "src": "/_min/ia/construcao-prancha-AB.webp",
+  "w": 1000,
+  "h": 617,
+  "hash": "414c2e33acce"
+ },
+ "/ia/zetta-post-1.jpg": {
+  "src": "/_min/ia/zetta-post-1.webp",
+  "w": 1000,
+  "h": 1250,
+  "hash": "566c4d1c1121"
+ },
  "/joaomarcelo-profile.jpg": {
   "src": "/_min/joaomarcelo-profile.webp",
   "w": 819,

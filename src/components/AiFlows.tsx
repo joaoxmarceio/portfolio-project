@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { createPortal } from "react-dom";
+import { min } from "../lib/min";
 import { Inter } from "next/font/google";
 import localFont from "next/font/local";
 import "./ai-flows.css";
@@ -35,6 +37,17 @@ type GNode = {
   // [tipo, título, ...campos]
   text: { pt: string[]; en: string[] };
   stack?: boolean;
+  example?: Example;
+};
+// Exemplo real ligado a um nó: arquivo de verdade que saiu daquela etapa
+type Example = {
+  kind: 'img' | 'video';
+  src: string;
+  poster?: string;
+  file: string;
+  caption: T;
+  // recorte da miniatura no nó (a ampliação mostra a imagem inteira)
+  position?: string;
 };
 type GEdge = { from: string; to: string; label?: T; loop?: boolean };
 type Flow = {
@@ -65,8 +78,8 @@ const FLOWS: Flow[] = [
       { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "escreve a cena", "ajusta a cada rodada"], en: ["Agent", "Claude Code", "writes the scene", "adjusts each round"] } },
       { id: "cena", lane: "local", col: 3, kind: "tool", text: { pt: ["Cena", "HTML + SVG + GSAP", "timeline em código", "conferência automática"], en: ["Scene", "HTML + SVG + GSAP", "timeline in code", "automated checks"] } },
       { id: "render", lane: "local", col: 4, kind: "tool", text: { pt: ["Render", "Playwright + ffmpeg", "render.mjs", "quadros → vídeo"], en: ["Render", "Playwright + ffmpeg", "render.mjs", "frames → video"] } },
-      { id: "prancha", lane: "me", col: 5, kind: "me", stack: true, text: { pt: ["Decisão", "Prancha A/B", "comparo as variações"], en: ["Decision", "A/B board", "I compare variations"] } },
-      { id: "entrega", lane: "local", col: 6, kind: "tool", text: { pt: ["Saída", "Entrega", "MP4 1920×1080", "MOV com alfa"], en: ["Output", "Delivery", "MP4 1920×1080", "MOV with alpha"] } },
+      { id: "prancha", lane: "me", col: 5, kind: "me", stack: true, example: { kind: "img", src: "/ia/construcao-prancha-AB.png", file: "construcao-prancha-AB.png", caption: L("Prancha A/B real da peça Construção, da BALUARTE: quadros do próprio motor, com a opção recomendada marcada.", "The real A/B board for BALUARTE's Construção piece: frames from the engine itself, with the recommended option marked.") }, text: { pt: ["Decisão", "Prancha A/B", "comparo as variações"], en: ["Decision", "A/B board", "I compare variations"] } },
+      { id: "entrega", lane: "local", col: 6, kind: "tool", example: { kind: "video", src: "/PROJECTS/branding_guidelines/baluarte/03.mp4", poster: "/ia/construcao-poster.jpg", file: "BALUARTE-construcao.mp4", caption: L("Peça final: Construção, da BALUARTE, renderizada pelo motor.", "Final piece: BALUARTE's Construção, rendered by the engine.") }, text: { pt: ["Saída", "Entrega", "MP4 1920×1080", "MOV com alfa"], en: ["Output", "Delivery", "MP4 1920×1080", "MOV with alpha"] } },
     ],
     edges: [
       { from: "brief", to: "claude", label: L("brief.md", "brief.md") },
@@ -101,8 +114,8 @@ const FLOWS: Flow[] = [
       { id: "mcp", lane: "bl", col: 3, kind: "tool", text: { pt: ["Ponte", "MCP do Blender", "executa Python (bpy)", "lê a cena e responde"], en: ["Bridge", "Blender MCP", "runs Python (bpy)", "reads the scene back"] } },
       { id: "comp", lane: "ae", col: 4, kind: "tool", text: { pt: ["Cena", "Comp", "camadas, câmera, 3D", "blur na comp de saída"], en: ["Scene", "Comp", "layers, camera, 3D", "blur on the output comp"] } },
       { id: "cenabl", lane: "bl", col: 4, kind: "tool", text: { pt: ["Cena", "Cena 3D", "objetos e materiais", "montados por script"], en: ["Scene", "3D scene", "objects and materials", "built by script"] } },
-      { id: "revisao", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Revisão", "confiro no programa"], en: ["Decision", "Review", "I check it in the app"] } },
-      { id: "renderae", lane: "ae", col: 6, kind: "tool", text: { pt: ["Saída", "Render AE", "do próprio programa"], en: ["Output", "AE render", "from the app itself"] } },
+      { id: "revisao", lane: "me", col: 5, kind: "me", example: { kind: "img", src: "/ia/cartoes-3d-folha.png", file: "cartoes-3d-folha.png", caption: L("Folha de quadros da prévia dos cartões 3D da BALUARTE, usada na revisão.", "Frame sheet from the BALUARTE 3D business card preview, used in review.") }, text: { pt: ["Decisão", "Revisão", "confiro no programa"], en: ["Decision", "Review", "I check it in the app"] } },
+      { id: "renderae", lane: "ae", col: 6, kind: "tool", example: { kind: "video", src: "/PROJECTS/branding_guidelines/baluarte/06.mp4", poster: "/ia/cartoes-3d-poster.jpg", file: "BALUARTE-cartoes-3D.mp4", caption: L("Render final dos cartões 3D da BALUARTE no After Effects.", "Final render of the BALUARTE 3D business cards in After Effects.") }, text: { pt: ["Saída", "Render AE", "do próprio programa"], en: ["Output", "AE render", "from the app itself"] } },
       { id: "renderbl", lane: "bl", col: 6, kind: "tool", text: { pt: ["Saída", "Render Blender", "Cycles com OPTIX"], en: ["Output", "Blender render", "Cycles with OPTIX"] } },
     ],
     edges: [
@@ -139,7 +152,7 @@ const FLOWS: Flow[] = [
       { id: "fila", lane: "srv", col: 4, kind: "tool", text: { pt: ["Dados", "Branch dados", "fila/ e relatorios/", "no GitHub"], en: ["Data", "dados branch", "fila/ and relatorios/", "on GitHub"] } },
       { id: "bot", lane: "ext", col: 5, kind: "tool", text: { pt: ["Aviso", "Bot no Telegram", "avisa antes de sair"], en: ["Notice", "Telegram bot", "warns before posting"] } },
       { id: "veto", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Veto", "publicar, cancelar", "ou /pausar"], en: ["Decision", "Veto", "publish, cancel", "or /pausar"] } },
-      { id: "linkedin", lane: "ext", col: 6, kind: "tool", text: { pt: ["Saída", "API do LinkedIn", "10h30 e 17h", "imagem ou PDF"], en: ["Output", "LinkedIn API", "10:30am and 5pm", "image or PDF"] } },
+      { id: "linkedin", lane: "ext", col: 6, kind: "tool", example: { kind: "img", src: "/ia/zetta-post-1.jpg", file: "zetta-1.jpg", position: "100% 62%", caption: L("Primeiro slide do carrossel da Zetta, o primeiro post do sistema, publicado em 12/11/2026.", "First slide of the Zetta carousel, the system's first post, published on 11/12/2026.") }, text: { pt: ["Saída", "API do LinkedIn", "10h30 e 17h", "imagem ou PDF"], en: ["Output", "LinkedIn API", "10:30am and 5pm", "image or PDF"] } },
     ],
     edges: [
       { from: "radar", to: "rotina", label: L("pauta", "topic") },
@@ -209,7 +222,7 @@ const FLOWS: Flow[] = [
       { id: "build", lane: "repo", col: 3, kind: "tool", text: { pt: ["Gate", "Build", "npm run build passa", "push na branch"], en: ["Gate", "Build", "npm run build passes", "push to a branch"] } },
       { id: "previa", lane: "vercel", col: 4, kind: "tool", text: { pt: ["Prévia", "Deploy da branch", "link próprio", "fora do ar"], en: ["Preview", "Branch deploy", "its own link", "not live"] } },
       { id: "revisao", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Revisão", "aprovo ou peço ajuste"], en: ["Decision", "Review", "approve or ask for changes"] } },
-      { id: "prod", lane: "vercel", col: 6, kind: "tool", text: { pt: ["Produção", "main", "merge com meu OK", "joaomarceio.com.br"], en: ["Production", "main", "merge with my OK", "joaomarceio.com.br"] } },
+      { id: "prod", lane: "vercel", col: 6, kind: "tool", example: { kind: "img", src: "/og-image-v2.jpg", file: "joaomarceio.com.br", caption: L("A primeira tela deste site, no ar.", "The first screen of this site, live.") }, text: { pt: ["Produção", "main", "merge com meu OK", "joaomarceio.com.br"], en: ["Production", "main", "merge with my OK", "joaomarceio.com.br"] } },
     ],
     edges: [
       { from: "pedido", to: "claude" },
@@ -240,6 +253,9 @@ const UI = {
     stack: "Stack",
     open: "Ver os diagramas",
     close: "Recolher",
+    example: "Exemplo real (clique para ampliar)",
+    exampleOf: "Exemplo real",
+    closeExample: "Fechar",
   },
   en: {
     eyebrow: "Process",
@@ -253,6 +269,9 @@ const UI = {
     stack: "Stack",
     open: "See the diagrams",
     close: "Collapse",
+    example: "Real example (click to enlarge)",
+    exampleOf: "Real example",
+    closeExample: "Close",
   },
 };
 
@@ -263,6 +282,121 @@ type EdgeGeo = { d: string; lx: number; ly: number; showLabel: boolean; delay: n
 
 /** Ponto da curva cúbica em t = 0,5. */
 const mid = (p0: number, p1: number, p2: number, p3: number) => 0.125 * p0 + 0.375 * p1 + 0.375 * p2 + 0.125 * p3;
+
+// Abre a ampliação de um exemplo real (fica no nível da seção, fora dos nós animados)
+const ExampleCtx = React.createContext<(ex: Example) => void>(() => {});
+
+/** Vídeo pequeno dentro do nó: só toca quando está na tela; com movimento reduzido fica no pôster. */
+function ExVideo({ ex }: { ex: Example }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || reduce) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) v.play().catch(() => {});
+        else v.pause();
+      },
+      { threshold: 0.5 }
+    );
+    io.observe(v);
+    return () => io.disconnect();
+  }, [reduce]);
+  return <video ref={ref} src={ex.src} poster={min(ex.poster)} muted loop playsInline preload="none" />;
+}
+
+function NodeExample({ ex, lang }: { ex: Example; lang: Lang }) {
+  const openExample = React.useContext(ExampleCtx);
+  return (
+    <button
+      type="button"
+      className="gnode-ex"
+      onClick={() => openExample(ex)}
+      aria-label={`${UI[lang].exampleOf}: ${ex.caption[lang]}`}
+    >
+      <span className="gnode-ex-media">
+        {ex.kind === "video" ? (
+          <ExVideo ex={ex} />
+        ) : (
+          <img src={min(ex.src)} alt="" loading="lazy" style={ex.position ? { objectPosition: ex.position } : undefined} />
+        )}
+      </span>
+      <span className="gnode-ex-file">
+        <span aria-hidden="true">↗</span>
+        {ex.file}
+      </span>
+    </button>
+  );
+}
+
+/** Ampliação do exemplo: fundo escuro, mídia inteira, legenda. Fecha no botão, no fundo ou no Esc. */
+function ExampleLightbox({ ex, lang, onClose }: { ex: Example | null; lang: Lang; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    if (!ex) return;
+    const back = document.activeElement as HTMLElement | null;
+    const lenis = (window as any).__lenis;
+    lenis?.stop?.();
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      lenis?.start?.();
+      back?.focus?.();
+    };
+  }, [ex, onClose]);
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <AnimatePresence>
+      {ex ? (
+        <motion.div
+          className={`ex-lightbox ${interDisplay.variable} ${tasaOrbiter.variable}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label={ex.caption[lang]}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+          onClick={onClose}
+        >
+          <motion.figure
+            className="ex-lightbox-figure"
+            initial={reduce ? false : { opacity: 0, transform: "scale(0.97)" }}
+            animate={{ opacity: 1, transform: "scale(1)" }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, transform: "scale(0.98)" }}
+            transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {ex.kind === "video" ? (
+              <video src={ex.src} poster={ex.poster} autoPlay={!reduce} controls={!!reduce} muted loop playsInline />
+            ) : (
+              <img src={ex.src} alt={ex.caption[lang]} loading="lazy" />
+            )}
+            <figcaption>
+              <span className="ex-lightbox-tag">{UI[lang].exampleOf}</span>
+              <span className="ex-lightbox-file">{ex.file}</span>
+              <span className="ex-lightbox-text">{ex.caption[lang]}</span>
+            </figcaption>
+            <button ref={closeRef} type="button" className="ex-lightbox-close" onClick={onClose}>
+              {UI[lang].closeExample} <span aria-hidden="true">×</span>
+            </button>
+          </motion.figure>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>,
+    document.body
+  );
+}
 
 function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -431,6 +565,7 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
                 ))}
               </ul>
             ) : null}
+            {node.example ? <NodeExample ex={node.example} lang={lang} /> : null}
           </div>
         );
       })}
@@ -453,6 +588,12 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
           <span className="legend-line is-loop" aria-hidden="true" />
           {UI[lang].back}
         </li>
+        {flow.nodes.some((n) => n.example) ? (
+          <li>
+            <span className="legend-ex" aria-hidden="true" />
+            {UI[lang].example}
+          </li>
+        ) : null}
       </ul>
 
       <svg className="graph-edges" width={size.w} height={size.h} viewBox={`0 0 ${size.w || 1} ${size.h || 1}`} aria-hidden="true">
@@ -506,7 +647,8 @@ function FlowSlide({ flow, index, total, lang, active }: {
           io.disconnect();
         }
       },
-      { threshold: 0.5 }
+      // basta um pedaço à vista: os quadros com exemplos são altos e às vezes começam no meio da tela
+      { threshold: 0.15 }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -549,6 +691,8 @@ export default function AiFlows({ lang }: { lang: Lang }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
+  const [example, setExample] = useState<Example | null>(null);
+  const closeExample = useCallback(() => setExample(null), []);
   const total = FLOWS.length;
 
   useEffect(() => {
@@ -599,6 +743,7 @@ export default function AiFlows({ lang }: { lang: Lang }) {
   const to = reduce ? { opacity: 1 } : { opacity: 1, transform: "translateY(0px)" };
 
   return (
+    <ExampleCtx.Provider value={setExample}>
     <section className={`portfolio-flows ${interDisplay.variable} ${tasaOrbiter.variable}`} id="ia" aria-labelledby="flows-title">
       <motion.div
         className="portfolio-flows-head"
@@ -674,5 +819,7 @@ export default function AiFlows({ lang }: { lang: Lang }) {
         </div>
       </div>
     </section>
+    <ExampleLightbox ex={example} lang={lang} onClose={closeExample} />
+    </ExampleCtx.Provider>
   );
 }
