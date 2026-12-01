@@ -220,6 +220,8 @@ const UI = {
     prev: "Fluxo anterior",
     next: "Próximo fluxo",
     stack: "Stack",
+    open: "Ver os diagramas",
+    close: "Recolher",
   },
   en: {
     eyebrow: "Process",
@@ -231,6 +233,8 @@ const UI = {
     prev: "Previous flow",
     next: "Next flow",
     stack: "Stack",
+    open: "See the diagrams",
+    close: "Collapse",
   },
 };
 
@@ -413,6 +417,26 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
         );
       })}
 
+      <ul
+        className="graph-legend"
+        style={vertical ? undefined : { gridRow: flow.lanes.length + 2, gridColumn: "1 / -1" }}
+      >
+        {(["me", "ai", "tool"] as Kind[]).map((k) => (
+          <li key={k}>
+            <span className={`flow-marker flow-marker-${k}`} aria-hidden="true" />
+            {UI[lang].legend[k]}
+          </li>
+        ))}
+        <li>
+          <span className="legend-line" aria-hidden="true" />
+          {UI[lang].flow}
+        </li>
+        <li>
+          <span className="legend-line is-loop" aria-hidden="true" />
+          {UI[lang].back}
+        </li>
+      </ul>
+
       <svg className="graph-edges" width={size.w} height={size.h} viewBox={`0 0 ${size.w || 1} ${size.h || 1}`} aria-hidden="true">
         <defs>
           <marker id={markerId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -506,6 +530,7 @@ export default function AiFlows({ lang }: { lang: Lang }) {
   const reduce = useReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
   const total = FLOWS.length;
 
   useEffect(() => {
@@ -537,6 +562,21 @@ export default function AiFlows({ lang }: { lang: Lang }) {
     [reduce, total]
   );
 
+  // Abre a seção já no fluxo escolhido
+  const openAt = useCallback(
+    (i: number) => {
+      const wasOpen = open;
+      setOpen(true);
+      if (wasOpen) {
+        goTo(i);
+      } else {
+        // espera o painel abrir antes de rolar o trilho
+        window.setTimeout(() => goTo(i), reduce ? 0 : 320);
+      }
+    },
+    [open, goTo, reduce]
+  );
+
   const from = reduce ? { opacity: 0 } : { opacity: 0, transform: "translateY(30px)" };
   const to = reduce ? { opacity: 1 } : { opacity: 1, transform: "translateY(0px)" };
 
@@ -555,52 +595,65 @@ export default function AiFlows({ lang }: { lang: Lang }) {
           <p className="portfolio-flows-lead">{t.lead}</p>
         </div>
 
-        <div className="portfolio-flows-side">
-          <ul className="flow-legend">
-            {(["me", "ai", "tool"] as Kind[]).map((k) => (
-              <li key={k}>
-                <span className={`flow-marker flow-marker-${k}`} aria-hidden="true" />
-                {t.legend[k]}
-              </li>
-            ))}
-            <li>
-              <span className="legend-line" aria-hidden="true" />
-              {t.flow}
-            </li>
-            <li>
-              <span className="legend-line is-loop" aria-hidden="true" />
-              {t.back}
-            </li>
-          </ul>
-          <div className="flow-controls">
-            <button type="button" className="flow-btn" onClick={() => goTo(active - 1)} disabled={active === 0} aria-label={t.prev}>
-              ←
-            </button>
-            <button type="button" className="flow-btn" onClick={() => goTo(active + 1)} disabled={active === total - 1} aria-label={t.next}>
-              →
-            </button>
-          </div>
-        </div>
+        <button
+          type="button"
+          className={`flows-toggle ${open ? "is-open" : ""}`}
+          aria-expanded={open}
+          aria-controls="flows-body"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span>{open ? t.close : t.open}</span>
+          <span className="flows-toggle-icon" aria-hidden="true" />
+        </button>
       </motion.div>
 
-      <div
-        ref={trackRef}
-        className="flow-track"
-        tabIndex={0}
-        role="region"
-        aria-roledescription="carousel"
-        aria-label={t.title}
-        data-lenis-prevent
-      >
-        {FLOWS.map((flow, i) => (
-          <FlowSlide key={flow.title.en} flow={flow} index={i} total={total} lang={lang} active={i === active} />
-        ))}
+      <div className="flows-bar">
+        <ul className="flows-chips">
+          {FLOWS.map((flow, i) => (
+            <li key={flow.title.en}>
+              <button
+                type="button"
+                className={`flows-chip ${open && i === active ? "is-active" : ""}`}
+                onClick={() => openAt(i)}
+              >
+                <span className="flows-chip-n">{String(i + 1).padStart(2, "0")}</span>
+                {flow.title[lang]}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className={`flow-controls ${open ? "" : "is-hidden"}`}>
+          <button type="button" className="flow-btn" onClick={() => goTo(active - 1)} disabled={!open || active === 0} aria-label={t.prev}>
+            ←
+          </button>
+          <button type="button" className="flow-btn" onClick={() => goTo(active + 1)} disabled={!open || active === total - 1} aria-label={t.next}>
+            →
+          </button>
+        </div>
       </div>
 
-      <div className="flow-dots" aria-hidden="true">
-        {FLOWS.map((flow, i) => (
-          <span key={flow.title.en} className={`flow-dot ${i === active ? "is-active" : ""}`} />
-        ))}
+      <div className={`flows-collapse ${open ? "is-open" : ""}`} id="flows-body">
+        <div className="flows-collapse-inner" inert={!open}>
+          <div
+            ref={trackRef}
+            className="flow-track"
+            tabIndex={0}
+            role="region"
+            aria-roledescription="carousel"
+            aria-label={t.title}
+            data-lenis-prevent
+          >
+            {FLOWS.map((flow, i) => (
+              <FlowSlide key={flow.title.en} flow={flow} index={i} total={total} lang={lang} active={open && i === active} />
+            ))}
+          </div>
+
+          <div className="flow-dots" aria-hidden="true">
+            {FLOWS.map((flow, i) => (
+              <span key={flow.title.en} className={`flow-dot ${i === active ? "is-active" : ""}`} />
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -9,13 +9,13 @@
   position: relative;
   width: 100%;
   background: #121212;
-  padding: 40px 0 110px;
+  padding: 40px 0 90px;
   overflow: hidden;
 }
 
 .portfolio-flows-head {
   max-width: 1120px;
-  margin: 0 auto 36px;
+  margin: 0 auto 24px;
   padding: 0 34px;
   box-sizing: content-box;
   display: flex;
@@ -63,30 +63,183 @@
   color: rgba(255, 255, 255, 0.6);
 }
 
-.portfolio-flows-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 18px;
+/* Botão de abrir e recolher a seção */
+.flows-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px 11px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 99px;
+  background: transparent;
+  color: #ffffff;
+  font-family: var(--font-halenoir);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: border-color 200ms ease, background-color 200ms ease, transform 120ms var(--flow-ease-out);
 }
 
-/* Legenda */
-.flow-legend {
+.flows-toggle:active {
+  transform: scale(0.97);
+}
+
+.flows-toggle:focus-visible,
+.flows-chip:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.flows-toggle-icon {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  transition: transform 250ms var(--flow-ease-out);
+}
+
+.flows-toggle-icon::before,
+.flows-toggle-icon::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 10px;
+  height: 1px;
+  background: currentColor;
+}
+
+.flows-toggle-icon::after {
+  transform: rotate(90deg);
+}
+
+.flows-toggle.is-open .flows-toggle-icon {
+  transform: rotate(45deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .flows-toggle:hover {
+    border-color: #ffffff;
+    background: rgba(255, 255, 255, 0.04);
+  }
+}
+
+/* Índice dos fluxos: sempre visível, abre a seção no fluxo escolhido */
+.flows-bar {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 34px;
+  box-sizing: content-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.flows-chips {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  gap: 8px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.flow-legend li {
+.flows-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 99px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-family: var(--font-halenoir);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+
+.flows-chip-n {
+  font-family: var(--flow-mono);
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.flows-chip.is-active {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .flows-chip:hover {
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+  }
+}
+
+.flow-controls.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.flow-controls {
+  transition: opacity 200ms ease, visibility 200ms;
+}
+
+/* Painel recolhível: fechado por padrão, abre sem tirar nada do conteúdo */
+.flows-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 350ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.flows-collapse.is-open {
+  grid-template-rows: 1fr;
+}
+
+.flows-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+
+.flows-collapse.is-open .flows-collapse-inner {
+  opacity: 1;
+}
+
+.flows-collapse-inner .flow-track {
+  margin-top: 28px;
+}
+
+/* Legenda dentro de cada diagrama */
+.graph-legend {
+  list-style: none;
+  margin: 0 -14px -14px -34px;
+  padding: 10px 14px 11px 34px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.09);
+  background: rgba(19, 19, 19, 0.85);
+  border-radius: 0 0 10px 10px;
+}
+
+.graph-legend li {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-halenoir);
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
+  font-family: var(--flow-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.graph.is-vertical .graph-legend {
+  margin: 0 -30px -18px;
+  padding: 10px 30px 11px;
 }
 
 .legend-line {
@@ -220,7 +373,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  grid-template-rows: 26px repeat(var(--lanes), auto);
+  grid-template-rows: 26px repeat(var(--lanes), auto) auto;
   column-gap: 56px;
   padding: 0 14px 14px 34px;
   border: 1px solid var(--flow-line);
@@ -639,14 +792,9 @@
     --flow-gutter: 24px;
     padding: 20px 0 80px;
   }
-  .portfolio-flows-head {
+  .portfolio-flows-head,
+  .flows-bar {
     padding: 0 24px;
-  }
-  .portfolio-flows-side {
-    width: 100%;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: flex-end;
   }
 }
 
@@ -655,13 +803,12 @@
     --flow-gutter: 16px;
     padding: 10px 0 64px;
   }
-  .portfolio-flows-head {
+  .portfolio-flows-head,
+  .flows-bar {
     padding: 0 16px;
-    gap: 20px;
   }
-  .flow-legend {
-    grid-template-columns: repeat(2, auto);
-    gap: 8px 12px;
+  .portfolio-flows-head {
+    gap: 20px;
   }
   .flow-slide {
     flex-basis: 90vw;
@@ -687,5 +834,10 @@
   }
   .edge-flow {
     display: none;
+  }
+  .flows-collapse,
+  .flows-collapse-inner,
+  .flows-toggle-icon {
+    transition: none;
   }
 }
