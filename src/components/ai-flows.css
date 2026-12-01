@@ -1,0 +1,441 @@
+/* Seção "IA no processo", variação em fluxogramas (home, depois do Sobre mim) */
+.portfolio-flows {
+  --flow-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --flow-line: rgba(255, 255, 255, 0.08);
+  --flow-muted: rgba(255, 255, 255, 0.5);
+  --flow-gutter: max(34px, calc((100vw - 1100px) / 2));
+  position: relative;
+  width: 100%;
+  background: #121212;
+  padding: 40px 0 110px;
+  overflow: hidden;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.portfolio-flows-head {
+  max-width: 1100px;
+  margin: 0 auto 36px;
+  padding: 0 34px;
+  box-sizing: content-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.portfolio-flows-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 560px;
+  min-width: 0;
+}
+
+.portfolio-flows-eyebrow,
+.flow-slide-count {
+  font-family: var(--font-halenoir);
+  font-size: 12px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.4);
+  font-variant-numeric: tabular-nums;
+}
+
+.portfolio-flows-title {
+  margin: 0;
+  font-family: var(--font-halenoir);
+  font-size: clamp(32px, 3.5vw, 42px);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+
+.portfolio-flows-lead {
+  margin: 0;
+  font-family: var(--font-halenoir);
+  font-size: 14.5px;
+  font-weight: 300;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.portfolio-flows-side {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+/* Legenda: o mesmo marcador usado nos fluxos */
+.flow-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.flow-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-halenoir);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.flow-marker {
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+}
+
+.flow-marker-me {
+  background: #ffffff;
+  border-radius: 2px;
+}
+
+.flow-marker-ai {
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+}
+
+.flow-marker-tool {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+}
+
+.flow-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.flow-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: #ffffff;
+  font-size: 16px;
+  cursor: pointer;
+  transition: border-color 200ms ease, opacity 200ms ease, transform 120ms var(--flow-ease-out);
+}
+
+.flow-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.flow-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.flow-btn:focus-visible,
+.flow-track:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .flow-btn:hover:not(:disabled) {
+    border-color: #ffffff;
+  }
+}
+
+/* Trilho horizontal */
+.flow-track {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--flow-gutter);
+  padding: 4px var(--flow-gutter) 8px;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.flow-track::-webkit-scrollbar {
+  display: none;
+}
+
+.flow-slide {
+  flex: 0 0 min(900px, 84vw);
+  scroll-snap-align: start;
+  container-type: inline-size;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding: 32px;
+  border: 1px solid var(--flow-line);
+  border-radius: 16px;
+  background: #171717;
+  min-width: 0;
+}
+
+.flow-slide-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+}
+
+.flow-slide-title {
+  margin: 0;
+  font-family: var(--font-halenoir);
+  font-size: 22px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.flow-slide-text {
+  margin: 0;
+  font-family: var(--font-halenoir);
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.6;
+  color: var(--flow-muted);
+}
+
+/* Fluxograma: em linha no desktop, em coluna quando o cartão fica estreito */
+.flow-steps {
+  --gap: 28px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  column-gap: var(--gap);
+}
+
+.flow-step {
+  position: relative;
+  min-width: 0;
+}
+
+.flow-link {
+  position: absolute;
+  top: 6px;
+  left: calc(-1 * var(--gap) + 4px);
+  width: calc(var(--gap) - 8px);
+  height: 1px;
+  background: rgba(255, 255, 255, 0.35);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 300ms var(--flow-ease-out);
+  transition-delay: calc(var(--i) * 120ms + 60ms);
+}
+
+.flow-link::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -3px;
+  border-left: 5px solid rgba(255, 255, 255, 0.35);
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+}
+
+.flow-node {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 300ms var(--flow-ease-out), transform 300ms var(--flow-ease-out);
+  transition-delay: calc(var(--i) * 120ms);
+}
+
+.flow-node .flow-marker {
+  margin-bottom: 6px;
+}
+
+.flow-node-label {
+  font-family: var(--font-halenoir);
+  font-size: 14px;
+  font-weight: 500;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.flow-step-tool .flow-node-label,
+.flow-step-ai .flow-node-label {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.flow-node-note {
+  font-family: var(--font-halenoir);
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--flow-muted);
+}
+
+.flow-slide.is-on .flow-node {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.flow-slide.is-on .flow-link {
+  transform: scaleX(1);
+}
+
+.flow-loop {
+  margin: 0;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding-top: 18px;
+  border-top: 1px solid var(--flow-line);
+  font-family: var(--font-halenoir);
+  font-size: 12.5px;
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.flow-loop span {
+  color: #ffffff;
+}
+
+@container (max-width: 720px) {
+  .flow-steps {
+    --gap: 22px;
+    grid-template-columns: 1fr;
+    row-gap: var(--gap);
+  }
+
+  .flow-link {
+    top: calc(-1 * var(--gap) + 3px);
+    left: 5.5px;
+    width: 1px;
+    height: calc(var(--gap) - 6px);
+    transform: scaleY(0);
+    transform-origin: center top;
+  }
+
+  .flow-link::after {
+    right: auto;
+    top: auto;
+    bottom: -1px;
+    left: -3px;
+    border-left: 3.5px solid transparent;
+    border-right: 3.5px solid transparent;
+    border-top: 5px solid rgba(255, 255, 255, 0.35);
+    border-bottom: 0;
+  }
+
+  .flow-slide.is-on .flow-link {
+    transform: scaleY(1);
+  }
+
+  .flow-node {
+    display: grid;
+    grid-template-columns: 12px 1fr;
+    column-gap: 14px;
+    row-gap: 2px;
+    align-items: baseline;
+  }
+
+  .flow-node .flow-marker {
+    grid-row: span 2;
+    margin: 0;
+    align-self: start;
+    margin-top: 2px;
+  }
+
+  .flow-node-label,
+  .flow-node-note {
+    grid-column: 2;
+  }
+}
+
+/* Pontos de posição */
+.flow-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.flow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  transition: background-color 200ms ease, transform 200ms var(--flow-ease-out);
+}
+
+.flow-dot.is-active {
+  background: #ffffff;
+  transform: scale(1.35);
+}
+
+@media (max-width: 900px) {
+  .portfolio-flows {
+    --flow-gutter: 24px;
+    padding: 20px 0 80px;
+  }
+  .portfolio-flows-head {
+    padding: 0 24px;
+  }
+}
+
+@media (max-width: 560px) {
+  .portfolio-flows {
+    --flow-gutter: 16px;
+    padding: 10px 0 64px;
+  }
+  .portfolio-flows-head {
+    padding: 0 16px;
+    gap: 20px;
+  }
+  .portfolio-flows-side {
+    width: 100%;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .flow-legend {
+    gap: 12px;
+  }
+  .flow-slide {
+    flex-basis: 88vw;
+    padding: 24px 20px;
+    gap: 28px;
+  }
+}
+
+/* Movimento reduzido: sem deslocamento nem linhas crescendo, só opacidade */
+@media (prefers-reduced-motion: reduce) {
+  .flow-node {
+    transform: none;
+    transition: opacity 200ms ease;
+    transition-delay: 0ms;
+  }
+  .flow-link {
+    transform: none;
+    transition: none;
+  }
+  .flow-slide.is-on .flow-link {
+    transform: none;
+  }
+  .flow-track {
+    scroll-behavior: auto;
+  }
+}
