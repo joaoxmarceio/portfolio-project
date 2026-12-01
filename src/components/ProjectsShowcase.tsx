@@ -870,31 +870,32 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
   const [activeProject, setActiveProject] = useState<number | null>(null);
   const [isZoomed, setIsZoomed] = useState<boolean>(false);
   const constraintsRef = useRef<HTMLDivElement>(null);
-  const closeTimeoutRef = useRef<any>(null);
-
-  const handleMouseEnter = () => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
-    }
+  // O projeto aberto só fecha por ação explícita (Fechar, Esc). Antes ele fechava sozinho
+  // quando o mouse saía da coluna, o que interrompia quem estava vendo a galeria.
+  const scrollToCategoryTop = (instant = false) => {
+    const el = constraintsRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top >= 0) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: top + window.scrollY, behavior: instant || reduce ? 'auto' : 'smooth' });
   };
 
-  const handleMouseLeave = () => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-    }
-    closeTimeoutRef.current = setTimeout(() => {
-      setActiveProject(null);
-    }, 1200);
+  const closeProject = () => {
+    // ao fechar no meio de uma galeria longa, volta para o começo da categoria.
+    // O salto é imediato: a galeria some logo depois e uma rolagem suave se perderia no meio.
+    scrollToCategoryTop(true);
+    setActiveProject(null);
   };
 
-  React.useEffect(() => {
-    return () => {
-      if (closeTimeoutRef.current) {
-        clearTimeout(closeTimeoutRef.current);
-      }
-    };
-  }, []);
+  const stepProject = (dir: 1 | -1) => {
+    if (activeProject === null || catProjects.length < 2) return;
+    const idx = catProjects.findIndex((p) => p.id === activeProject);
+    const next = catProjects[(idx + dir + catProjects.length) % catProjects.length];
+    setIsZoomed(false);
+    setActiveProject(next.id);
+    scrollToCategoryTop();
+  };
 
   const currentProject = catProjects.find((p) => p.id === activeProject);
 
@@ -912,6 +913,8 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
   const isEn = lang === 'en';
   const labelClose = isEn ? 'CLOSE' : 'FECHAR';
   const labelBackToTop = isEn ? 'BACK TO TOP' : 'VOLTE PARA CIMA';
+  const labelPrev = isEn ? 'Previous' : 'Anterior';
+  const labelNext = isEn ? 'Next' : 'Próximo';
 
   const safeActiveIdx = activeIdx >= 0 && activeIdx < catProjects.length ? activeIdx : 0;
 
@@ -958,7 +961,7 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
           if (isZoomed) {
             setIsZoomed(false);
           } else {
-            setActiveProject(null);
+            closeProject();
           }
         }
       }
@@ -1114,10 +1117,7 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            onClick={() => setActiveProject(null)}
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
-            className={`w-full mx-auto cursor-pointer py-12 transition-all duration-500 ease-in-out ${
+            className={`w-full mx-auto py-12 transition-all duration-500 ease-in-out ${
               isZoomed ? 'max-w-6xl' : 'max-w-3xl'
             }`}
           >
@@ -1127,7 +1127,7 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
             >
               {/* Back / Close button */}
               <button
-                onClick={() => setActiveProject(null)}
+                onClick={closeProject}
                 className="self-end flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-white/50 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="size-4" /> {labelClose}
@@ -1301,11 +1301,44 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
                   <ArrowUp className="size-4" /> {labelBackToTop}
                 </button>
                 <button
-                  onClick={() => setActiveProject(null)}
+                  onClick={closeProject}
                   className="flex items-center gap-2 text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
                   <X className="size-4" /> {labelClose}
                 </button>
+              </div>
+
+              {/* Barra fixa: fica no rodapé da tela enquanto o projeto está aberto */}
+              <div className="sticky bottom-6 z-20 self-center">
+                <div className="flex items-center gap-1 rounded-full border border-white/10 bg-[#1a1a1a]/85 p-1 text-[11px] font-medium uppercase tracking-widest text-white/60 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-md">
+                  {catProjects.length > 1 && (
+                    <button
+                      onClick={() => stepProject(-1)}
+                      aria-label={labelPrev}
+                      className="rounded-full px-3 py-2 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                    >
+                      ← <span className="hidden sm:inline">{labelPrev}</span>
+                    </button>
+                  )}
+                  <span className="px-2 font-mono text-[10px] tracking-normal text-white/35 tabular-nums">
+                    {safeActiveIdx + 1} / {catProjects.length}
+                  </span>
+                  <button
+                    onClick={closeProject}
+                    className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[#121212] transition-transform active:scale-[0.97] cursor-pointer"
+                  >
+                    <X className="size-3.5" /> {labelClose}
+                  </button>
+                  {catProjects.length > 1 && (
+                    <button
+                      onClick={() => stepProject(1)}
+                      aria-label={labelNext}
+                      className="rounded-full px-3 py-2 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                    >
+                      <span className="hidden sm:inline">{labelNext}</span> →
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </motion.div>

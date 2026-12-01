@@ -287,7 +287,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="relative w-full min-h-screen bg-[#121212] overflow-hidden" id="work">
+      {/* overflow-clip em vez de overflow-hidden: corta igual, mas deixa a barra fixa do projeto aberto grudar no rodapé */}
+      <section className="relative w-full min-h-screen bg-[#121212] overflow-clip" id="work">
         <ProjectsShowcase lang={lang} />
       </section>
 
