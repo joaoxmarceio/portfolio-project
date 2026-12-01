@@ -3,6 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowUpRight, X, ArrowUp } from 'lucide-react';
+import { min } from '@/lib/min';
 
 type ProjectCategory = 'BRANDING' | 'UX_UI' | 'DECKS' | 'FLYERS';
 
@@ -1046,8 +1047,10 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
                         objectPosition: catProjects[safeActiveIdx]?.objectPosition || 'center',
                       }}
                       className="w-full h-full object-cover z-10 pointer-events-none"
-                      src={catProjects[safeActiveIdx]?.img}
+                      src={min(catProjects[safeActiveIdx]?.img)}
                       alt={catProjects[safeActiveIdx]?.title}
+                      loading="lazy"
+                      decoding="async"
                     />
                   </div>
                 </motion.div>
@@ -1078,8 +1081,10 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
                         objectPosition: catProjects[safeActiveIdx]?.objectPosition || 'center',
                       }}
                       className="w-full h-full object-cover"
-                      src={catProjects[safeActiveIdx]?.img}
+                      src={min(catProjects[safeActiveIdx]?.img)}
                       alt={catProjects[safeActiveIdx]?.title}
+                      loading="lazy"
+                      decoding="async"
                     />
                   </div>
                 </div>
@@ -1154,6 +1159,7 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
                     <img
                       src={displayProject.logo}
                       alt={displayProject.title}
+                      loading="lazy"
                       className={`${displayProject.logoHeight || 'h-14 md:h-20'} w-auto object-contain`}
                       style={displayProject.invertLogo ? { filter: 'brightness(0) invert(1)' } : undefined}
                     />
@@ -1258,6 +1264,8 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
                       }}
                       src={imgUrl}
                       alt={`${displayProject?.title} Overview ${i + 1}`}
+                      loading="lazy"
+                      decoding="async"
                       className={`w-full object-cover transition-all duration-300 ${borderClass}`}
                       initial={{ opacity: 0, y: 15 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -1284,6 +1292,7 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
                         <motion.img
                           src={imgUrl}
                           alt={`${displayProject?.title} Panel ${idx + 1}`}
+                          loading="lazy"
                           className="max-h-[60px] w-auto object-contain pointer-events-none"
                           initial={{ opacity: 0, y: 10 }}
                           animate={{ opacity: 1, y: 0 }}

@@ -2,6 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import React, { useState, useEffect } from "react";
+import { imgLeve } from "@/lib/min";
 import {
   Autoplay,
   EffectCoverflow,
@@ -250,6 +251,8 @@ const Skiper49 = ({ lang = "pt" }: Skiper49Props) => {
               <img
                 src={carouselPosters[selected].src}
                 alt={carouselPosters[selected].alt}
+                loading="lazy"
+                decoding="async"
                 className="block max-h-[85vh] max-w-[85vw] w-auto h-auto select-none"
               />
 
@@ -264,7 +267,8 @@ const Skiper49 = ({ lang = "pt" }: Skiper49Props) => {
                   {carouselPosters[selected].meta.logo && !logoError && (
                     <img
                       src={carouselPosters[selected].meta.logo!}
-                      alt="poster logo"
+                      alt={`Logo ${carouselPosters[selected].alt}`}
+                      loading="lazy"
                       onError={() => setLogoError(true)}
                       className="max-w-[420px] max-h-[210px] w-auto h-auto object-contain pointer-events-none mb-1"
                     />
@@ -418,7 +422,9 @@ const Carousel_003 = ({
           {images.map((image, index) => (
             <SwiperSlide key={index} onClick={() => onSelectSlide(index)}>
               <img
-                src={image.src}
+                {...imgLeve(image.src)}
+                loading="lazy"
+                decoding="async"
                 alt={image.alt}
               />
             </SwiperSlide>

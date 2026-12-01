@@ -6,6 +6,7 @@ import { Skiper30 } from "../components/ui/skiper30";
 import { Skiper49 } from "../components/ui/skiper-ui/skiper49";
 import ProjectsShowcase from "../components/ProjectsShowcase";
 import ShinyText from "../components/ShinyText";
+import { min } from "@/lib/min";
 import AiFlows from "../components/AiFlows";
 
 const socialLinks = [
@@ -302,8 +303,10 @@ export default function Home() {
             transition={{ type: "spring", stiffness: 50, damping: 15 }}
           >
             <motion.img
-              src="/joaomarcelo-profile.jpg?v=4"
+              src={min("/joaomarcelo-profile.jpg")}
               alt="João Marcelo"
+              loading="lazy"
+              decoding="async"
               className="portfolio-about-image"
               whileHover={{ scale: 1.05 }}
               transition={{ type: "spring", stiffness: 60, damping: 10 }}

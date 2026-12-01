@@ -3,6 +3,7 @@
 import { motion, AnimatePresence, MotionValue } from "framer-motion";
 import { useScroll, useTransform } from "framer-motion";
 import React, { useState, useEffect, useRef } from "react";
+import { imgLeve, nomeDoArquivo } from "@/lib/min";
 
 interface PosterMeta {
   logo: string | null;
@@ -246,7 +247,9 @@ const Skiper30 = ({ lang = 'pt' }: { lang?: 'pt' | 'en' }) => {
               {/* image */}
               <img
                 src={posters[selected].src}
-                alt="poster"
+                alt={`Pôster ${nomeDoArquivo(posters[selected].src)}`}
+                loading="lazy"
+                decoding="async"
                 style={{
                   display: "block",
                   maxHeight: "85vh",
@@ -275,7 +278,8 @@ const Skiper30 = ({ lang = 'pt' }: { lang?: 'pt' | 'en' }) => {
                   {posters[selected].meta.logo && !logoError && (
                     <img
                       src={posters[selected].meta.logo!}
-                      alt="poster logo"
+                      alt={`Logo ${nomeDoArquivo(posters[selected].src)}`}
+                      loading="lazy"
                       onError={() => setLogoError(true)}
                       style={{
                         maxWidth: "495px",
@@ -336,8 +340,10 @@ const Column = ({ posters, y, offset, onSelect, isParallax }: ColumnProps) => (
         onClick={() => onSelect(offset + i)}
       >
         <img
-          src={poster.src}
-          alt="poster"
+          {...imgLeve(poster.src)}
+          loading="lazy"
+          decoding="async"
+          alt={`Pôster ${nomeDoArquivo(poster.src)}`}
           className="pointer-events-none w-full h-auto block"
         />
       </div>
