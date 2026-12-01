@@ -878,7 +878,14 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
     const top = el.getBoundingClientRect().top;
     if (top >= 0) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: top + window.scrollY, behavior: instant || reduce ? 'auto' : 'smooth' });
+    const target = top + window.scrollY;
+    // o site usa rolagem suave (Lenis): o salto passa por ela, senão ela termina o movimento por cima
+    const lenis = (window as any).__lenis;
+    if (lenis?.scrollTo) {
+      lenis.scrollTo(target, { immediate: instant || reduce, force: true });
+    } else {
+      window.scrollTo({ top: target, behavior: instant || reduce ? 'auto' : 'smooth' });
+    }
   };
 
   const closeProject = () => {
@@ -886,6 +893,9 @@ function CategoryShowcaseBlock({ categoryName, projects: catProjects, isLeft, ca
     // O salto é imediato: a galeria some logo depois e uma rolagem suave se perderia no meio.
     scrollToCategoryTop(true);
     setActiveProject(null);
+    // a rolagem suave do site pode ainda estar terminando e engolir o salto:
+    // confere de novo depois que a galeria fecha
+    window.setTimeout(() => scrollToCategoryTop(), 450);
   };
 
   const stepProject = (dir: 1 | -1) => {

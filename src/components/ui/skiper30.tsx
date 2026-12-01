@@ -158,6 +158,8 @@ const Skiper30 = ({ lang = 'pt' }: { lang?: 'pt' | 'en' }) => {
 
     import("lenis").then(({ default: Lenis }) => {
       lenis = new Lenis();
+      // exposto para quem precisa rolar a página por código sem brigar com a rolagem suave
+      (window as any).__lenis = lenis;
       const raf = (time: number) => {
         lenis.raf(time);
         frameId = requestAnimationFrame(raf);
@@ -168,7 +170,10 @@ const Skiper30 = ({ lang = 'pt' }: { lang?: 'pt' | 'en' }) => {
     return () => {
       window.removeEventListener("resize", resize);
       if (frameId) cancelAnimationFrame(frameId);
-      if (lenis) lenis.destroy();
+      if (lenis) {
+        lenis.destroy();
+        if ((window as any).__lenis === lenis) delete (window as any).__lenis;
+      }
     };
   }, []);
 
