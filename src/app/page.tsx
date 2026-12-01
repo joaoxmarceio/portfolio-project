@@ -6,6 +6,7 @@ import { Skiper30 } from "../components/ui/skiper30";
 import { Skiper49 } from "../components/ui/skiper-ui/skiper49";
 import ProjectsShowcase from "../components/ProjectsShowcase";
 import ShinyText from "../components/ShinyText";
+import AiProcess from "../components/AiProcess";
 
 const socialLinks = [
   {
@@ -335,6 +336,8 @@ export default function Home() {
           </motion.div>
         </div>
       </section>
+
+      <AiProcess lang={lang} />
 
       <section className="portfolio-sticky-scroll">
         <Skiper30 lang={lang} />
