@@ -2,7 +2,16 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { Inter } from "next/font/google";
 import "./ai-flows.css";
+
+// Inter no tamanho óptico Display (opsz 32): dados técnicos dos diagramas
+const interDisplay = Inter({
+  subsets: ["latin"],
+  axes: ["opsz"],
+  variable: "--font-inter-display",
+  display: "swap",
+});
 
 type Lang = 'pt' | 'en';
 type Kind = 'me' | 'ai' | 'tool';
@@ -581,7 +590,7 @@ export default function AiFlows({ lang }: { lang: Lang }) {
   const to = reduce ? { opacity: 1 } : { opacity: 1, transform: "translateY(0px)" };
 
   return (
-    <section className="portfolio-flows" id="ia" aria-labelledby="flows-title">
+    <section className={`portfolio-flows ${interDisplay.variable}`} id="ia" aria-labelledby="flows-title">
       <motion.div
         className="portfolio-flows-head"
         initial={from}

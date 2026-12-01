@@ -4,7 +4,8 @@
   --flow-line: rgba(255, 255, 255, 0.08);
   --flow-muted: rgba(255, 255, 255, 0.5);
   --flow-card: #161616;
-  --flow-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  /* Fonte dos dados técnicos: Inter Display (Inter com tamanho óptico 32), carregada pelo site */
+  --flow-mono: var(--font-inter-display), "Inter", system-ui, sans-serif;
   --flow-gutter: max(34px, calc((100vw - 1120px) / 2));
   position: relative;
   width: 100%;
@@ -840,4 +841,23 @@
   .flows-toggle-icon {
     transition: none;
   }
+}
+
+/* Inter Display: liga o tamanho óptico de display e números de largura fixa nos dados */
+.flows-chip-n,
+.graph-tick,
+.graph-lane-label,
+.gnode-type,
+.gnode-lane,
+.gnode-fields li,
+.edge-label,
+.graph-legend li,
+.flow-stack {
+  font-variation-settings: "opsz" 32;
+}
+
+/* Números de largura fixa só nas numerações (no resto, o tnum alarga o hífen) */
+.flows-chip-n,
+.graph-tick {
+  font-feature-settings: "tnum" 1;
 }
