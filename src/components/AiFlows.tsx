@@ -3,20 +3,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
-import { min } from "../lib/min";
-import { Inter } from "next/font/google";
 import localFont from "next/font/local";
+import { min } from "../lib/min";
+import { LOGOS } from "./ai-logos";
 import "./ai-flows.css";
 
-// Inter no tamanho óptico Display (opsz 32): dados técnicos dos diagramas
-const interDisplay = Inter({
-  subsets: ["latin"],
-  axes: ["opsz"],
-  variable: "--font-inter-display",
-  display: "swap",
-});
-
-// TASA Orbiter (SIL OFL 1.1, licença em ./fonts/TASAOrbiter-OFL.txt): títulos e textos da seção
+// TASA Orbiter (SIL OFL 1.1, licença em ./fonts/TASAOrbiter-OFL.txt): única fonte da seção
 const tasaOrbiter = localFont({
   src: "./fonts/TASAOrbiter-VariableFont_wght.ttf",
   weight: "400 800",
@@ -26,19 +18,10 @@ const tasaOrbiter = localFont({
 
 type Lang = 'pt' | 'en';
 type Kind = 'me' | 'ai' | 'tool';
+type Side = 'left' | 'right' | 'top' | 'bottom';
 type T = { pt: string; en: string };
 const L = (pt: string, en: string): T => ({ pt, en });
 
-type GNode = {
-  id: string;
-  lane: string;
-  col: number;
-  kind: Kind;
-  // [tipo, título, ...campos]
-  text: { pt: string[]; en: string[] };
-  stack?: boolean;
-  example?: Example;
-};
 // Exemplo real ligado a um nó: arquivo de verdade que saiu daquela etapa
 type Example = {
   kind: 'img' | 'video';
@@ -49,13 +32,40 @@ type Example = {
   // recorte da miniatura no nó (a ampliação mostra a imagem inteira)
   position?: string;
 };
-type GEdge = { from: string; to: string; label?: T; loop?: boolean };
+
+type GNode = {
+  id: string;
+  lane: string;
+  row: number;
+  col: number;
+  kind: Kind;
+  // [tipo, título, linha de apoio, ...detalhes]
+  text: { pt: string[]; en: string[] };
+  chips?: string[];
+  frames?: boolean;
+  badge?: T;
+  example?: Example;
+};
+type GEdge = { from: string; to: string; label?: T; loop?: boolean; exit?: Side; enter?: Side };
+// Regra real que a IA segue, ou registro real de uma execução
+type Note = {
+  id: string;
+  kind: 'rule' | 'log';
+  anchor: string;
+  row: number;
+  col: number;
+  span?: number;
+  file: T;
+  lines: { pt: string[]; en: string[] };
+  result?: T;
+};
 type Flow = {
   title: T;
   text: T;
   lanes: { id: string; label: T }[];
   nodes: GNode[];
   edges: GEdge[];
+  notes?: Note[];
   stack: T;
   loop: T;
 };
@@ -74,12 +84,12 @@ const FLOWS: Flow[] = [
       { id: "local", label: L("PC local", "Local PC") },
     ],
     nodes: [
-      { id: "brief", lane: "me", col: 1, kind: "me", text: { pt: ["Entrada", "Brief", "skill brief-motion", "formato, ritmo e saída"], en: ["Input", "Brief", "brief-motion skill", "format, pace, output"] } },
-      { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "escreve a cena", "ajusta a cada rodada"], en: ["Agent", "Claude Code", "writes the scene", "adjusts each round"] } },
-      { id: "cena", lane: "local", col: 3, kind: "tool", text: { pt: ["Cena", "HTML + SVG + GSAP", "timeline em código", "conferência automática"], en: ["Scene", "HTML + SVG + GSAP", "timeline in code", "automated checks"] } },
-      { id: "render", lane: "local", col: 4, kind: "tool", text: { pt: ["Render", "Playwright + ffmpeg", "render.mjs", "quadros → vídeo"], en: ["Render", "Playwright + ffmpeg", "render.mjs", "frames → video"] } },
-      { id: "prancha", lane: "me", col: 5, kind: "me", stack: true, example: { kind: "img", src: "/ia/construcao-prancha-AB.png", file: "construcao-prancha-AB.png", caption: L("Prancha A/B real da peça Construção, da BALUARTE: quadros do próprio motor, com a opção recomendada marcada.", "The real A/B board for BALUARTE's Construção piece: frames from the engine itself, with the recommended option marked.") }, text: { pt: ["Decisão", "Prancha A/B", "comparo as variações"], en: ["Decision", "A/B board", "I compare variations"] } },
-      { id: "entrega", lane: "local", col: 6, kind: "tool", example: { kind: "video", src: "/PROJECTS/branding_guidelines/baluarte/03.mp4", poster: "/ia/construcao-poster.jpg", file: "BALUARTE-construcao.mp4", caption: L("Peça final: Construção, da BALUARTE, renderizada pelo motor.", "Final piece: BALUARTE's Construção, rendered by the engine.") }, text: { pt: ["Saída", "Entrega", "MP4 1920×1080", "MOV com alfa"], en: ["Output", "Delivery", "MP4 1920×1080", "MOV with alpha"] } },
+      { id: "brief", lane: "me", row: 1, col: 1, kind: "me", chips: ["markdown"], text: { pt: ["Entrada", "Brief", "skill brief-motion", "formato, ritmo e saída"], en: ["Input", "Brief", "brief-motion skill", "format, pace, output"] } },
+      { id: "claude", lane: "ai", row: 1, col: 2, kind: "ai", chips: ["claude"], text: { pt: ["Agente", "Claude Code", "escreve a cena", "ajusta a cada rodada"], en: ["Agent", "Claude Code", "writes the scene", "adjusts each round"] } },
+      { id: "cena", lane: "local", row: 1, col: 3, kind: "tool", chips: ["html", "svg", "gsap"], text: { pt: ["Cena", "Cena em código", "timeline em código", "conferência automática"], en: ["Scene", "Scene in code", "timeline in code", "automated checks"] } },
+      { id: "render", lane: "local", row: 2, col: 3, kind: "tool", frames: true, chips: ["playwright", "ffmpeg", "node"], text: { pt: ["Render", "Render das variações", "render.mjs", "quadros → vídeo"], en: ["Render", "Variation render", "render.mjs", "frames → video"] } },
+      { id: "prancha", lane: "me", row: 1, col: 4, kind: "me", badge: L("Recomendada: A", "Recommended: A"), example: { kind: "img", src: "/ia/construcao-prancha-AB.png", file: "construcao-prancha-AB.png", caption: L("Prancha A/B real da peça Construção, da BALUARTE: quadros do próprio motor, com a opção recomendada marcada.", "The real A/B board for BALUARTE's Construção piece: frames from the engine itself, with the recommended option marked.") }, text: { pt: ["Decisão", "Prancha A/B", "comparo as variações"], en: ["Decision", "A/B board", "I compare variations"] } },
+      { id: "entrega", lane: "local", row: 2, col: 4, kind: "tool", example: { kind: "video", src: "/PROJECTS/branding_guidelines/baluarte/03.mp4", poster: "/ia/construcao-poster.jpg", file: "BALUARTE-construcao.mp4", caption: L("Peça final: Construção, da BALUARTE, renderizada pelo motor.", "Final piece: BALUARTE's Construção, rendered by the engine.") }, text: { pt: ["Saída", "Entrega", "MP4 1920×1080", "MOV com alfa"], en: ["Output", "Delivery", "MP4 1920×1080", "MOV with alpha"] } },
     ],
     edges: [
       { from: "brief", to: "claude", label: L("brief.md", "brief.md") },
@@ -88,6 +98,16 @@ const FLOWS: Flow[] = [
       { from: "render", to: "prancha", label: L("variações", "variants") },
       { from: "prancha", to: "entrega", label: L("aprovada", "approved") },
       { from: "prancha", to: "claude", label: L("ajuste", "changes"), loop: true },
+    ],
+    notes: [
+      {
+        id: "regra-motion", kind: "rule", anchor: "claude", row: 2, col: 1, span: 2,
+        file: L("CLAUDE.md da pasta de motion", "CLAUDE.md in the motion folder (translated)"),
+        lines: {
+          pt: ["Direção visual se decide olhando: prancha com 2 ou 3 opções renderizadas com o texto real, com uma recomendada.", "Render longo só depois de prévia curta aprovada."],
+          en: ["Visual direction is decided by looking: a board with 2 or 3 options rendered with the real copy, one of them recommended.", "Long renders only after a short preview is approved."],
+        },
+      },
     ],
     stack: L("Claude Code · Node · Playwright · Chrome · ffmpeg · GSAP", "Claude Code · Node · Playwright · Chrome · ffmpeg · GSAP"),
     loop: L(
@@ -108,27 +128,23 @@ const FLOWS: Flow[] = [
       { id: "bl", label: L("Blender", "Blender") },
     ],
     nodes: [
-      { id: "pedido", lane: "me", col: 1, kind: "me", text: { pt: ["Entrada", "Pedido", "o que a cena precisa", "referência e formato"], en: ["Input", "Request", "what the scene needs", "reference and format"] } },
-      { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "escreve o script", "um por programa"], en: ["Agent", "Claude Code", "writes the script", "one per program"] } },
-      { id: "ponte", lane: "ae", col: 3, kind: "tool", text: { pt: ["Ponte", "ponte.jsx", "roda dentro do AE", "executa o que chega"], en: ["Bridge", "ponte.jsx", "runs inside AE", "executes what arrives"] } },
-      { id: "mcp", lane: "bl", col: 3, kind: "tool", text: { pt: ["Ponte", "MCP do Blender", "executa Python (bpy)", "lê a cena e responde"], en: ["Bridge", "Blender MCP", "runs Python (bpy)", "reads the scene back"] } },
-      { id: "comp", lane: "ae", col: 4, kind: "tool", text: { pt: ["Cena", "Comp", "camadas, câmera, 3D", "blur na comp de saída"], en: ["Scene", "Comp", "layers, camera, 3D", "blur on the output comp"] } },
-      { id: "cenabl", lane: "bl", col: 4, kind: "tool", text: { pt: ["Cena", "Cena 3D", "objetos e materiais", "montados por script"], en: ["Scene", "3D scene", "objects and materials", "built by script"] } },
-      { id: "revisao", lane: "me", col: 5, kind: "me", example: { kind: "img", src: "/ia/cartoes-3d-folha.png", file: "cartoes-3d-folha.png", caption: L("Folha de quadros da prévia dos cartões 3D da BALUARTE, usada na revisão.", "Frame sheet from the BALUARTE 3D business card preview, used in review.") }, text: { pt: ["Decisão", "Revisão", "confiro no programa"], en: ["Decision", "Review", "I check it in the app"] } },
-      { id: "renderae", lane: "ae", col: 6, kind: "tool", example: { kind: "video", src: "/PROJECTS/branding_guidelines/baluarte/06.mp4", poster: "/ia/cartoes-3d-poster.jpg", file: "BALUARTE-cartoes-3D.mp4", caption: L("Render final dos cartões 3D da BALUARTE no After Effects.", "Final render of the BALUARTE 3D business cards in After Effects.") }, text: { pt: ["Saída", "Render AE", "do próprio programa"], en: ["Output", "AE render", "from the app itself"] } },
-      { id: "renderbl", lane: "bl", col: 6, kind: "tool", text: { pt: ["Saída", "Render Blender", "Cycles com OPTIX"], en: ["Output", "Blender render", "Cycles with OPTIX"] } },
+      { id: "pedido", lane: "me", row: 2, col: 1, kind: "me", text: { pt: ["Entrada", "Pedido", "o que a cena precisa", "referência e formato"], en: ["Input", "Request", "what the scene needs", "reference and format"] } },
+      { id: "claude", lane: "ai", row: 2, col: 2, kind: "ai", chips: ["claude"], text: { pt: ["Agente", "Claude Code", "escreve o script", "um por programa"], en: ["Agent", "Claude Code", "writes the script", "one per program"] } },
+      { id: "ae", lane: "ae", row: 1, col: 3, kind: "tool", chips: ["ae", "js"], text: { pt: ["Ponte", "After Effects", "ponte.jsx roda dentro do AE", "executa o que chega", "camadas, câmera, 3D", "blur na comp de saída"], en: ["Bridge", "After Effects", "ponte.jsx runs inside AE", "executes what arrives", "layers, camera, 3D", "blur on the output comp"] } },
+      { id: "bl", lane: "bl", row: 3, col: 3, kind: "tool", chips: ["blender", "mcp", "python"], text: { pt: ["Ponte", "Blender", "MCP executa Python (bpy)", "lê a cena e responde", "objetos e materiais por script"], en: ["Bridge", "Blender", "MCP runs Python (bpy)", "reads the scene back", "objects and materials by script"] } },
+      { id: "revisao", lane: "me", row: 2, col: 4, kind: "me", example: { kind: "img", src: "/ia/cartoes-3d-folha.png", file: "cartoes-3d-folha.png", caption: L("Folha de quadros da prévia dos cartões 3D da BALUARTE, usada na revisão.", "Frame sheet from the BALUARTE 3D business card preview, used in review.") }, text: { pt: ["Decisão", "Revisão", "confiro no programa"], en: ["Decision", "Review", "I check it in the app"] } },
+      { id: "renderae", lane: "ae", row: 1, col: 5, kind: "tool", chips: ["ae"], example: { kind: "video", src: "/PROJECTS/branding_guidelines/baluarte/06.mp4", poster: "/ia/cartoes-3d-poster.jpg", file: "BALUARTE-cartoes-3D.mp4", caption: L("Render final dos cartões 3D da BALUARTE no After Effects.", "Final render of the BALUARTE 3D business cards in After Effects.") }, text: { pt: ["Saída", "Render AE", "do próprio programa"], en: ["Output", "AE render", "from the app itself"] } },
+      { id: "renderbl", lane: "bl", row: 3, col: 5, kind: "tool", chips: ["blender"], text: { pt: ["Saída", "Render Blender", "Cycles com OPTIX"], en: ["Output", "Blender render", "Cycles with OPTIX"] } },
     ],
     edges: [
       { from: "pedido", to: "claude", label: L("pedido", "request") },
-      { from: "claude", to: "ponte", label: L(".jsx", ".jsx") },
-      { from: "claude", to: "mcp", label: L("Python", "Python") },
-      { from: "ponte", to: "comp" },
-      { from: "mcp", to: "cenabl" },
-      { from: "comp", to: "revisao" },
-      { from: "cenabl", to: "revisao" },
+      { from: "claude", to: "ae", label: L(".jsx", ".jsx"), exit: "top", enter: "left" },
+      { from: "claude", to: "bl", label: L("Python", "Python"), exit: "bottom", enter: "left" },
+      { from: "ae", to: "revisao", exit: "right", enter: "top" },
+      { from: "bl", to: "revisao", exit: "right", enter: "bottom" },
       { from: "revisao", to: "renderae", label: L("ok", "ok") },
       { from: "revisao", to: "renderbl", label: L("ok", "ok") },
-      { from: "revisao", to: "claude", label: L("correção", "fixes"), loop: true },
+      { from: "revisao", to: "claude", label: L("correção", "fixes"), loop: true, exit: "left", enter: "right" },
     ],
     stack: L("Claude Code · ExtendScript · MCP · Python · After Effects 2026 · Blender", "Claude Code · ExtendScript · MCP · Python · After Effects 2026 · Blender"),
     loop: L("O que eu corrijo na revisão vira o próximo script.", "Whatever I fix in review becomes the next script."),
@@ -146,13 +162,13 @@ const FLOWS: Flow[] = [
       { id: "ext", label: L("Externo", "External") },
     ],
     nodes: [
-      { id: "radar", lane: "srv", col: 1, kind: "tool", text: { pt: ["Gatilho", "Radar", "cron-job.org, 8h", "Groq ranqueia notícias"], en: ["Trigger", "Radar", "cron-job.org, 8am", "Groq ranks the news"] } },
-      { id: "rotina", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Rotina na nuvem", "Claude, 9h35 e 15h", "segue ROTINA.md"], en: ["Agent", "Cloud routine", "Claude, 9:35 and 3pm", "follows ROTINA.md"] } },
-      { id: "checagem", lane: "ai", col: 3, kind: "ai", text: { pt: ["Checagem", "Regras + scanners", "fato só da fonte", "revisão do texto"], en: ["Checks", "Rules + scanners", "facts only from source", "copy review"] } },
-      { id: "fila", lane: "srv", col: 4, kind: "tool", text: { pt: ["Dados", "Branch dados", "fila/ e relatorios/", "no GitHub"], en: ["Data", "dados branch", "fila/ and relatorios/", "on GitHub"] } },
-      { id: "bot", lane: "ext", col: 5, kind: "tool", text: { pt: ["Aviso", "Bot no Telegram", "avisa antes de sair"], en: ["Notice", "Telegram bot", "warns before posting"] } },
-      { id: "veto", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Veto", "publicar, cancelar", "ou /pausar"], en: ["Decision", "Veto", "publish, cancel", "or /pausar"] } },
-      { id: "linkedin", lane: "ext", col: 6, kind: "tool", example: { kind: "img", src: "/ia/zetta-post-1.jpg", file: "zetta-1.jpg", position: "100% 62%", caption: L("Primeiro slide do carrossel da Zetta, o primeiro post do sistema, publicado em 12/11/2026.", "First slide of the Zetta carousel, the system's first post, published on 11/12/2026.") }, text: { pt: ["Saída", "API do LinkedIn", "10h30 e 17h", "imagem ou PDF"], en: ["Output", "LinkedIn API", "10:30am and 5pm", "image or PDF"] } },
+      { id: "radar", lane: "srv", row: 1, col: 1, kind: "tool", chips: ["cron", "groq"], text: { pt: ["Gatilho", "Radar", "cron-job.org, 8h", "Groq ranqueia notícias"], en: ["Trigger", "Radar", "cron-job.org, 8am", "Groq ranks the news"] } },
+      { id: "rotina", lane: "ai", row: 1, col: 2, kind: "ai", chips: ["claude"], text: { pt: ["Agente", "Rotina na nuvem", "Claude, 9h35 e 15h", "segue ROTINA.md"], en: ["Agent", "Cloud routine", "Claude, 9:35 and 3pm", "follows ROTINA.md"] } },
+      { id: "checagem", lane: "ai", row: 1, col: 3, kind: "ai", chips: ["python"], text: { pt: ["Checagem", "Regras + scanners", "fato só da fonte", "revisão do texto"], en: ["Checks", "Rules + scanners", "facts only from source", "copy review"] } },
+      { id: "fila", lane: "srv", row: 2, col: 3, kind: "tool", chips: ["github"], text: { pt: ["Dados", "Branch dados", "fila/ e relatorios/"], en: ["Data", "dados branch", "fila/ and relatorios/"] } },
+      { id: "bot", lane: "ext", row: 2, col: 4, kind: "tool", chips: ["telegram", "vercel"], text: { pt: ["Aviso", "Bot no Telegram", "avisa antes de sair"], en: ["Notice", "Telegram bot", "warns before posting"] } },
+      { id: "veto", lane: "me", row: 1, col: 4, kind: "me", text: { pt: ["Decisão", "Veto", "publicar, cancelar", "ou /pausar"], en: ["Decision", "Veto", "publish, cancel", "or /pausar"] } },
+      { id: "linkedin", lane: "ext", row: 1, col: 5, kind: "tool", chips: ["linkedin"], example: { kind: "img", src: "/ia/zetta-post-1.jpg", file: "zetta-1.jpg", position: "100% 62%", caption: L("Primeiro slide do carrossel da Zetta, o primeiro post do sistema, publicado em 12/11/2026.", "First slide of the Zetta carousel, the system's first post, published on 11/12/2026.") }, text: { pt: ["Saída", "API do LinkedIn", "10h30 e 17h", "imagem ou PDF"], en: ["Output", "LinkedIn API", "10:30am and 5pm", "image or PDF"] } },
     ],
     edges: [
       { from: "radar", to: "rotina", label: L("pauta", "topic") },
@@ -161,6 +177,37 @@ const FLOWS: Flow[] = [
       { from: "fila", to: "bot", label: L("aviso", "notice") },
       { from: "bot", to: "veto" },
       { from: "veto", to: "linkedin", label: L("publica", "publish") },
+    ],
+    notes: [
+      {
+        id: "regra-rotina", kind: "rule", anchor: "rotina", row: 2, col: 1, span: 2,
+        file: L("ROTINA.md", "ROTINA.md (translated)"),
+        lines: {
+          pt: ["Você roda sozinha na nuvem e ninguém vai responder perguntas: decida pelas regras e, na dúvida, não ponha o post na fila e explique no relatório."],
+          en: ["You run on your own in the cloud and nobody will answer questions: decide by the rules and, when in doubt, keep the post out of the queue and explain it in the report."],
+        },
+      },
+      {
+        id: "registro-rotina", kind: "log", anchor: "fila", row: 3, col: 3, span: 3,
+        file: L("rotina portfólio · 30/11/2026", "portfolio routine · 11/30/2026 (translated)"),
+        lines: {
+          pt: [
+            "nenhum post da tarde na fila",
+            "projeto: Moirarte · tema: os cinco grafismos",
+            "carrossel de 6 slides (PDF)",
+            "copy_scan e structural_scan: limpos",
+            "fatos só da página do manual e da descrição",
+          ],
+          en: [
+            "no afternoon post in the queue",
+            "project: Moirarte · topic: the five graphic elements",
+            "6-slide carousel (PDF)",
+            "copy_scan and structural_scan: clean",
+            "facts only from the guidelines page and the description",
+          ],
+        },
+        result: L("1 post na fila", "1 post in the queue"),
+      },
     ],
     stack: L(
       "Rotinas do Claude · Vercel · GitHub · Groq · Telegram · API do LinkedIn · cron-job.org",
@@ -184,13 +231,13 @@ const FLOWS: Flow[] = [
       { id: "gh", label: L("GitHub", "GitHub") },
     ],
     nodes: [
-      { id: "tarefa", lane: "me", col: 1, kind: "me", text: { pt: ["Entrada", "Tarefa", "em qualquer projeto"], en: ["Input", "Task", "in any project"] } },
-      { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "CLAUDE.md global", "e o do projeto"], en: ["Agent", "Claude Code", "global CLAUDE.md", "and the project's"] } },
-      { id: "index", lane: "files", col: 3, kind: "tool", text: { pt: ["Mapa", "00-INDEX.md", "uma linha por nota"], en: ["Map", "00-INDEX.md", "one line per note"] } },
-      { id: "notas", lane: "files", col: 4, kind: "tool", example: { kind: "img", src: "/ia/vault-grafo.jpg", file: "grafo-do-vault", position: "45% 50%", caption: L("O grafo do vault no Obsidian: cada ponto é uma nota, a forma diz o tipo (projeto, decisão, reunião, pesquisa) e a cor diz a área.", "The vault graph in Obsidian: each point is a note, the shape shows its type (project, decision, meeting, research) and the color shows its area.") }, text: { pt: ["Contexto", "Notas do projeto", "regras, decisões", "pendências"], en: ["Context", "Project notes", "rules, decisions", "open items"] } },
-      { id: "trabalho", lane: "ai", col: 4, kind: "ai", text: { pt: ["Execução", "Trabalho", "segue as regras", "propõe o que gravar"], en: ["Execution", "Work", "follows the rules", "proposes what to save"] } },
-      { id: "aprov", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Aprovação", "grava só com OK", "status: rascunho"], en: ["Decision", "Approval", "saves only with OK", "status: draft"] } },
-      { id: "vault", lane: "gh", col: 6, kind: "tool", text: { pt: ["Sync", "vault-claude", "sync a cada 15 min", "lido também na nuvem"], en: ["Sync", "vault-claude", "syncs every 15 min", "also read in the cloud"] } },
+      { id: "tarefa", lane: "me", row: 1, col: 1, kind: "me", text: { pt: ["Entrada", "Tarefa", "em qualquer projeto"], en: ["Input", "Task", "in any project"] } },
+      { id: "claude", lane: "ai", row: 1, col: 2, kind: "ai", chips: ["claude"], text: { pt: ["Agente", "Claude Code", "CLAUDE.md global", "e o do projeto"], en: ["Agent", "Claude Code", "global CLAUDE.md", "and the project's"] } },
+      { id: "index", lane: "files", row: 2, col: 2, kind: "tool", chips: ["markdown"], text: { pt: ["Mapa", "00-INDEX.md", "uma linha por nota"], en: ["Map", "00-INDEX.md", "one line per note"] } },
+      { id: "notas", lane: "files", row: 2, col: 3, kind: "tool", chips: ["obsidian"], example: { kind: "img", src: "/ia/vault-grafo.jpg", file: "grafo-do-vault", position: "45% 50%", caption: L("O grafo do vault no Obsidian: cada ponto é uma nota, a forma diz o tipo (projeto, decisão, reunião, pesquisa) e a cor diz a área.", "The vault graph in Obsidian: each point is a note, the shape shows its type (project, decision, meeting, research) and the color shows its area.") }, text: { pt: ["Contexto", "Notas do projeto", "regras, decisões", "pendências"], en: ["Context", "Project notes", "rules, decisions", "open items"] } },
+      { id: "trabalho", lane: "ai", row: 1, col: 3, kind: "ai", text: { pt: ["Execução", "Trabalho", "segue as regras", "propõe o que gravar"], en: ["Execution", "Work", "follows the rules", "proposes what to save"] } },
+      { id: "aprov", lane: "me", row: 1, col: 4, kind: "me", text: { pt: ["Decisão", "Aprovação", "grava só com OK", "status: rascunho"], en: ["Decision", "Approval", "saves only with OK", "status: draft"] } },
+      { id: "vault", lane: "gh", row: 1, col: 5, kind: "tool", chips: ["git", "github"], text: { pt: ["Sync", "vault-claude", "sync a cada 15 min", "lido também na nuvem"], en: ["Sync", "vault-claude", "syncs every 15 min", "also read in the cloud"] } },
     ],
     edges: [
       { from: "tarefa", to: "claude" },
@@ -200,6 +247,16 @@ const FLOWS: Flow[] = [
       { from: "trabalho", to: "aprov", label: L("proposta", "proposal") },
       { from: "aprov", to: "vault", label: L("nota nova", "new note") },
       { from: "vault", to: "claude", label: L("próxima tarefa", "next task"), loop: true },
+    ],
+    notes: [
+      {
+        id: "regra-vault", kind: "rule", anchor: "aprov", row: 2, col: 4, span: 2,
+        file: L("CLAUDE.md global", "global CLAUDE.md (translated)"),
+        lines: {
+          pt: ["Só grave no vault depois do meu OK.", "Nunca apague uma nota. Se estiver obsoleta, mova para 99-Arquivo."],
+          en: ["Only write to the vault after my OK.", "Never delete a note. If it is outdated, move it to 99-Arquivo."],
+        },
+      },
     ],
     stack: L("Obsidian · Markdown · Git · GitHub · Agendador do Windows · Claude Code", "Obsidian · Markdown · Git · GitHub · Windows Task Scheduler · Claude Code"),
     loop: L("Cada decisão aprovada volta para o vault e vale nas próximas tarefas.", "Each approved decision goes back into the vault and applies to the next tasks."),
@@ -217,12 +274,12 @@ const FLOWS: Flow[] = [
       { id: "vercel", label: L("Vercel", "Vercel") },
     ],
     nodes: [
-      { id: "pedido", lane: "me", col: 1, kind: "me", text: { pt: ["Entrada", "Pedido", "o que muda e por quê"], en: ["Input", "Request", "what changes and why"] } },
-      { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "Next.js + React", "testa no navegador"], en: ["Agent", "Claude Code", "Next.js + React", "tests in the browser"] } },
-      { id: "build", lane: "repo", col: 3, kind: "tool", text: { pt: ["Gate", "Build", "npm run build passa", "push na branch"], en: ["Gate", "Build", "npm run build passes", "push to a branch"] } },
-      { id: "previa", lane: "vercel", col: 4, kind: "tool", text: { pt: ["Prévia", "Deploy da branch", "link próprio", "fora do ar"], en: ["Preview", "Branch deploy", "its own link", "not live"] } },
-      { id: "revisao", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Revisão", "aprovo ou peço ajuste"], en: ["Decision", "Review", "approve or ask for changes"] } },
-      { id: "prod", lane: "vercel", col: 6, kind: "tool", example: { kind: "img", src: "/og-image-v2.jpg", file: "joaomarceio.com.br", caption: L("A primeira tela deste site, no ar.", "The first screen of this site, live.") }, text: { pt: ["Produção", "main", "merge com meu OK", "joaomarceio.com.br"], en: ["Production", "main", "merge with my OK", "joaomarceio.com.br"] } },
+      { id: "pedido", lane: "me", row: 1, col: 1, kind: "me", text: { pt: ["Entrada", "Pedido", "o que muda e por quê"], en: ["Input", "Request", "what changes and why"] } },
+      { id: "claude", lane: "ai", row: 1, col: 2, kind: "ai", chips: ["claude", "next"], text: { pt: ["Agente", "Claude Code", "Next.js + React", "testa no navegador"], en: ["Agent", "Claude Code", "Next.js + React", "tests in the browser"] } },
+      { id: "build", lane: "repo", row: 2, col: 2, kind: "tool", chips: ["node", "git"], text: { pt: ["Gate", "Build", "npm run build passa", "push na branch"], en: ["Gate", "Build", "npm run build passes", "push to a branch"] } },
+      { id: "previa", lane: "vercel", row: 2, col: 3, kind: "tool", chips: ["vercel"], text: { pt: ["Prévia", "Deploy da branch", "link próprio, fora do ar"], en: ["Preview", "Branch deploy", "its own link, not live"] } },
+      { id: "revisao", lane: "me", row: 1, col: 3, kind: "me", text: { pt: ["Decisão", "Revisão", "aprovo ou peço ajuste"], en: ["Decision", "Review", "approve or ask for changes"] } },
+      { id: "prod", lane: "vercel", row: 1, col: 4, kind: "tool", chips: ["vercel", "github"], example: { kind: "img", src: "/og-image-v2.jpg", file: "joaomarceio.com.br", caption: L("A primeira tela deste site, no ar.", "The first screen of this site, live.") }, text: { pt: ["Produção", "main", "merge com meu OK", "joaomarceio.com.br"], en: ["Production", "main", "merge with my OK", "joaomarceio.com.br"] } },
     ],
     edges: [
       { from: "pedido", to: "claude" },
@@ -232,10 +289,20 @@ const FLOWS: Flow[] = [
       { from: "revisao", to: "prod", label: L("merge", "merge") },
       { from: "revisao", to: "claude", label: L("ajuste", "changes"), loop: true },
     ],
+    notes: [
+      {
+        id: "regra-site", kind: "rule", anchor: "prod", row: 2, col: 4, span: 1,
+        file: L("CLAUDE.md do portfólio", "portfolio CLAUDE.md (translated)"),
+        lines: {
+          pt: ["Merge em main só com OK do João.", "Nada de dado inventado: números, datas, clientes, depoimentos."],
+          en: ["Merge into main only with João's OK.", "No made-up data: numbers, dates, clients, testimonials."],
+        },
+      },
+    ],
     stack: L("Claude Code · Next.js · React · GSAP · Framer Motion · Git · Vercel", "Claude Code · Next.js · React · GSAP · Framer Motion · Git · Vercel"),
     loop: L(
-      "Esta seção está numa prévia assim, esperando a minha aprovação.",
-      "This section sits in a preview like this, waiting for my approval."
+      "Esta seção passou por uma prévia assim antes de ir ao ar.",
+      "This section went through a preview like this before going live."
     ),
   },
 ];
@@ -246,7 +313,7 @@ const UI = {
     title: "IA no processo",
     lead: "Os sistemas que montei para trabalhar com IA, desenhados como funcionam: quem faz cada etapa, por onde os arquivos passam e onde eu decido.",
     legend: { me: "Decisão minha", ai: "IA", tool: "Ferramenta" } as Record<Kind, string>,
-    flow: "Fluxo de dados",
+    flow: "Fluxo",
     back: "Retorno",
     prev: "Fluxo anterior",
     next: "Próximo fluxo",
@@ -256,13 +323,18 @@ const UI = {
     example: "Exemplo real (clique para ampliar)",
     exampleOf: "Exemplo real",
     closeExample: "Fechar",
+    myCall: "Decisão minha",
+    rule: "Regra real",
+    ruleTag: "regra",
+    log: "Registro real",
+    logTag: "registro",
   },
   en: {
     eyebrow: "Process",
     title: "AI in the process",
     lead: "The systems I built to work with AI, drawn the way they run: who handles each step, where the files go and where I decide.",
     legend: { me: "My call", ai: "AI", tool: "Tool" } as Record<Kind, string>,
-    flow: "Data flow",
+    flow: "Flow",
     back: "Feedback loop",
     prev: "Previous flow",
     next: "Next flow",
@@ -272,16 +344,121 @@ const UI = {
     example: "Real example (click to enlarge)",
     exampleOf: "Real example",
     closeExample: "Close",
+    myCall: "My call",
+    rule: "Real rule",
+    ruleTag: "rule",
+    log: "Real log",
+    logTag: "log",
   },
 };
 
+// Ícone das ferramentas pelo tipo da etapa
+const GLYPH: Record<string, string> = {
+  Cena: "{ }", Render: "▶", Saída: "↗", Ponte: "⇄", Gatilho: "◷", Dados: "≡", Aviso: "!",
+  Mapa: "#", Contexto: "§", Sync: "⟳", Gate: "✓", Prévia: "◐", Produção: "●",
+};
+
 const enterSpring = { type: "spring" as const, stiffness: 50, damping: 15 };
+const PHOTO = "/joaomarcelo-profile.jpg";
+const HEAD = 34; // altura do ponto de ligação lateral: o centro do ícone do cartão
 
 type Box = { x: number; y: number; w: number; h: number };
-type EdgeGeo = { d: string; lx: number; ly: number; showLabel: boolean; delay: number; loop: boolean; label?: T };
+type EdgeGeo = {
+  d: string;
+  lx: number;
+  ly: number;
+  showLabel: boolean;
+  delay: number;
+  loop: boolean;
+  arc: boolean;
+  ports: [number, number][];
+  label?: T;
+};
+type AttachGeo = { x: number; y1: number; y2: number; delay: number };
 
 /** Ponto da curva cúbica em t = 0,5. */
 const mid = (p0: number, p1: number, p2: number, p3: number) => 0.125 * p0 + 0.375 * p1 + 0.375 * p2 + 0.125 * p3;
+
+function port(b: Box, side: Side): [number, number] {
+  const hy = Math.min(HEAD, b.h / 2);
+  if (side === "left") return [b.x, b.y + hy];
+  if (side === "right") return [b.x + b.w, b.y + hy];
+  if (side === "top") return [b.x + b.w / 2, b.y];
+  return [b.x + b.w / 2, b.y + b.h];
+}
+
+/** Ligação em ângulo reto com cantos arredondados. Devolve o caminho e o ponto do rótulo. */
+function orth(s: [number, number], sSide: Side, e: [number, number], eSide: Side): { d: string; lx: number; ly: number } {
+  const [sx, sy] = s;
+  const [ex, ey] = e;
+  const R = 12;
+  const horizS = sSide === "left" || sSide === "right";
+  const horizE = eSide === "left" || eSide === "right";
+  const sgn = (v: number) => (v >= 0 ? 1 : -1);
+  if (horizS && horizE) {
+    if (Math.abs(sy - ey) < 1) return { d: `M ${sx} ${sy} H ${ex}`, lx: (sx + ex) / 2, ly: sy };
+    const mx = (sx + ex) / 2;
+    const dx = sgn(ex - sx);
+    const dy = sgn(ey - sy);
+    const r = Math.min(R, Math.abs(ey - sy) / 2, Math.abs(mx - sx));
+    return {
+      d: `M ${sx} ${sy} H ${mx - r * dx} Q ${mx} ${sy} ${mx} ${sy + r * dy} V ${ey - r * dy} Q ${mx} ${ey} ${mx + r * dx} ${ey} H ${ex}`,
+      lx: mx,
+      ly: (sy + ey) / 2,
+    };
+  }
+  if (!horizS && !horizE) {
+    if (Math.abs(sx - ex) < 1) return { d: `M ${sx} ${sy} V ${ey}`, lx: sx, ly: (sy + ey) / 2 };
+    const my = (sy + ey) / 2;
+    const dx = sgn(ex - sx);
+    const dy = sgn(ey - sy);
+    const r = Math.min(R, Math.abs(ex - sx) / 2, Math.abs(my - sy));
+    return {
+      d: `M ${sx} ${sy} V ${my - r * dy} Q ${sx} ${my} ${sx + r * dx} ${my} H ${ex - r * dx} Q ${ex} ${my} ${ex} ${my + r * dy} V ${ey}`,
+      lx: (sx + ex) / 2,
+      ly: my,
+    };
+  }
+  if (!horizS && horizE) {
+    // sai na vertical, entra na horizontal: um canto em (sx, ey)
+    const dx = sgn(ex - sx);
+    const dy = sgn(ey - sy);
+    const r = Math.min(R, Math.abs(ey - sy), Math.abs(ex - sx));
+    return { d: `M ${sx} ${sy} V ${ey - r * dy} Q ${sx} ${ey} ${sx + r * dx} ${ey} H ${ex}`, lx: sx, ly: (sy + ey) / 2 };
+  }
+  // sai na horizontal, entra na vertical: um canto em (ex, sy)
+  const dx = sgn(ex - sx);
+  const dy = sgn(ey - sy);
+  const r = Math.min(R, Math.abs(ey - sy), Math.abs(ex - sx));
+  return { d: `M ${sx} ${sy} H ${ex - r * dx} Q ${ex} ${sy} ${ex} ${sy + r * dy} V ${ey}`, lx: ex, ly: (sy + ey) / 2 };
+}
+
+function LogoChip({ id }: { id: string }) {
+  const logo = LOGOS[id];
+  if (!logo) return null;
+  if (logo.text) {
+    return (
+      <span className="logo is-text" style={{ background: logo.hex, color: logo.fg }} title={logo.title} role="img" aria-label={logo.title}>
+        {logo.text}
+      </span>
+    );
+  }
+  // marcas pretas viram ícone escuro sobre fundo claro, para não sumir no cartão escuro
+  const dark = /^#(0|1)[0-9a-f]{5}$/i.test(logo.hex);
+  return (
+    <span
+      className={`logo ${dark ? "is-light" : ""}`}
+      style={dark ? undefined : { background: logo.hex }}
+      title={logo.title}
+      role="img"
+      aria-label={logo.title}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={logo.d} />
+      </svg>
+    </span>
+  );
+}
 
 // Abre a ampliação de um exemplo real (fica no nível da seção, fora dos nós animados)
 const ExampleCtx = React.createContext<(ex: Example) => void>(() => {});
@@ -359,7 +536,7 @@ function ExampleLightbox({ ex, lang, onClose }: { ex: Example | null; lang: Lang
     <AnimatePresence>
       {ex ? (
         <motion.div
-          className={`ex-lightbox ${interDisplay.variable} ${tasaOrbiter.variable}`}
+          className={`ex-lightbox ${tasaOrbiter.variable}`}
           role="dialog"
           aria-modal="true"
           aria-label={ex.caption[lang]}
@@ -398,18 +575,54 @@ function ExampleLightbox({ ex, lang, onClose }: { ex: Example | null; lang: Lang
   );
 }
 
+function NoteCard({ note, lang, style, noteRef }: {
+  note: Note;
+  lang: Lang;
+  style?: React.CSSProperties;
+  noteRef?: (el: HTMLDivElement | null) => void;
+}) {
+  const t = UI[lang];
+  return (
+    <div ref={noteRef} className={`gnote gnote-${note.kind}`} style={style}>
+      <div className="gnote-head">
+        <span className="gnote-kind">{note.kind === "rule" ? t.rule : t.log}</span>
+        <span className="gnote-file">{note.file[lang]}</span>
+      </div>
+      {note.kind === "rule" ? (
+        <div className="gnote-quotes">
+          {note.lines[lang].map((line) => (
+            <q key={line}>{line}</q>
+          ))}
+        </div>
+      ) : (
+        <ul className="gnote-log">
+          {note.lines[lang].map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+          {note.result ? <li className="is-result">{note.result[lang]}</li> : null}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const noteRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [vertical, setVertical] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [edges, setEdges] = useState<EdgeGeo[]>([]);
+  const [attaches, setAttaches] = useState<AttachGeo[]>([]);
   const markerId = `arrow-${flow.title.en.replace(/[^a-z]/gi, "")}`;
-  const laneIndex = (id: string) => flow.lanes.findIndex((l) => l.id === id);
-  const cols = Math.max(...flow.nodes.map((n) => n.col));
+  const notes = flow.notes ?? [];
+  const cols = Math.max(...flow.nodes.map((n) => n.col), ...notes.map((n) => n.col + (n.span ?? 1) - 1));
+  const rows = Math.max(...flow.nodes.map((n) => n.row), ...notes.map((n) => n.row));
+  const t = UI[lang];
 
-  // Ordem de leitura no modo vertical: coluna, depois raia
-  const ordered = [...flow.nodes].sort((a, b) => a.col - b.col || laneIndex(a.lane) - laneIndex(b.lane));
+  // Ordem de leitura (e numeração das etapas): coluna, depois linha
+  const ordered = [...flow.nodes].sort((a, b) => a.col - b.col || a.row - b.row);
+  const stepOf = (id: string) => ordered.findIndex((n) => n.id === id) + 1;
 
   const measure = useCallback(() => {
     const wrap = wrapRef.current;
@@ -418,78 +631,88 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
     setVertical(isVertical);
     setSize({ w: wrap.clientWidth, h: wrap.clientHeight });
 
-    const box = (id: string): Box | null => {
-      const el = nodeRefs.current[id];
-      if (!el) return null;
-      return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
-    };
+    const box = (el: HTMLDivElement | null | undefined): Box | null =>
+      el ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : null;
     const order = (id: string) => ordered.findIndex((n) => n.id === id);
     const nodeById = (id: string) => flow.nodes.find((n) => n.id === id)!;
 
     const geos: EdgeGeo[] = [];
     for (const e of flow.edges) {
-      const a = box(e.from);
-      const b = box(e.to);
+      const a = box(nodeRefs.current[e.from]);
+      const b = box(nodeRefs.current[e.to]);
       if (!a || !b) continue;
       const na = nodeById(e.from);
       const nb = nodeById(e.to);
       const delay = 150 + na.col * 90;
-      let sx: number, sy: number, ex: number, ey: number, c1x: number, c1y: number, c2x: number, c2y: number;
-      let showLabel = true;
 
       if (!isVertical) {
-        if (e.loop) {
-          // Retorno: sai pelo topo, passa acima das raias e desce no destino
-          sx = a.x + a.w / 2; sy = a.y;
-          ex = b.x + b.w / 2; ey = b.y;
-          const top = 6;
-          c1x = sx; c1y = top; c2x = ex; c2y = top;
-        } else if (na.col === nb.col) {
-          const down = laneIndex(na.lane) < laneIndex(nb.lane);
-          sx = a.x + a.w / 2; sy = down ? a.y + a.h : a.y;
-          ex = b.x + b.w / 2; ey = down ? b.y : b.y + b.h;
-          const dy = (ey - sy) / 2;
-          c1x = sx; c1y = sy + dy; c2x = ex; c2y = ey - dy;
-        } else {
-          sx = a.x + a.w; sy = a.y + a.h / 2;
-          ex = b.x; ey = b.y + b.h / 2;
-          const dx = (ex - sx) / 2;
-          c1x = sx + dx; c1y = sy; c2x = ex - dx; c2y = ey;
+        if (e.loop && !e.exit) {
+          // Retorno: arco tracejado por cima dos cartões
+          const sx = a.x + a.w / 2, sy = a.y;
+          const ex = b.x + b.w / 2, ey = b.y;
+          const top = Math.min(sy, ey) - 64;
+          geos.push({
+            d: `M ${sx} ${sy} C ${sx} ${top} ${ex} ${top} ${ex} ${ey}`,
+            lx: mid(sx, sx, ex, ex), ly: mid(sy, top, top, ey),
+            showLabel: !!e.label, delay, loop: true, arc: true, ports: [], label: e.label,
+          });
+          continue;
         }
+        let exit = e.exit, enter = e.enter;
+        if (!exit || !enter) {
+          if (na.row === nb.row) { exit = na.col < nb.col ? "right" : "left"; enter = na.col < nb.col ? "left" : "right"; }
+          else if (na.col === nb.col) { exit = na.row < nb.row ? "bottom" : "top"; enter = na.row < nb.row ? "top" : "bottom"; }
+          else { exit = "right"; enter = "left"; }
+        }
+        const s = port(a, exit);
+        const t2 = port(b, enter);
+        const g = orth(s, exit, t2, enter);
+        geos.push({ ...g, showLabel: !!e.label, delay, loop: !!e.loop, arc: false, ports: e.loop ? [s] : [s, t2], label: e.label });
       } else {
         const oa = order(e.from);
         const ob = order(e.to);
+        let sx: number, sy: number, ex: number, ey: number, c1x: number, c1y: number, c2x: number, c2y: number;
+        let showLabel = true;
         if (!e.loop && ob === oa + 1) {
           sx = a.x + a.w / 2; sy = a.y + a.h;
           ex = b.x + b.w / 2; ey = b.y;
           const dy = (ey - sy) / 2;
           c1x = sx; c1y = sy + dy; c2x = ex; c2y = ey - dy;
         } else if (!e.loop && ob > oa) {
-          // Pula etapas: contorna pela esquerda
-          sx = a.x; sy = a.y + a.h / 2;
-          ex = b.x; ey = b.y + b.h / 2;
+          // pula etapas: contorna pela esquerda
+          sx = a.x; sy = a.y + HEAD;
+          ex = b.x; ey = b.y + HEAD;
           c1x = sx - 22; c1y = sy; c2x = ex - 22; c2y = ey;
           showLabel = false;
         } else {
-          // Retorno: contorna pela direita
-          sx = a.x + a.w; sy = a.y + a.h / 2;
-          ex = b.x + b.w; ey = b.y + b.h / 2;
+          // retorno ou volta: contorna pela direita
+          sx = a.x + a.w; sy = a.y + HEAD;
+          ex = b.x + b.w; ey = b.y + HEAD;
           c1x = sx + 22; c1y = sy; c2x = ex + 22; c2y = ey;
           showLabel = false;
         }
+        geos.push({
+          d: `M ${sx} ${sy} C ${c1x} ${c1y} ${c2x} ${c2y} ${ex} ${ey}`,
+          lx: mid(sx, c1x, c2x, ex), ly: mid(sy, c1y, c2y, ey),
+          showLabel: showLabel && !!e.label, delay, loop: !!e.loop, arc: !!e.loop,
+          ports: e.loop ? [] : [[sx, sy], [ex, ey]], label: e.label,
+        });
       }
-
-      geos.push({
-        d: `M ${sx} ${sy} C ${c1x} ${c1y} ${c2x} ${c2y} ${ex} ${ey}`,
-        lx: mid(sx, c1x, c2x, ex),
-        ly: mid(sy, c1y, c2y, ey),
-        showLabel: showLabel && !!e.label,
-        delay,
-        loop: !!e.loop,
-        label: e.label,
-      });
     }
     setEdges(geos);
+
+    // Linha pontilhada que prende a regra ou o registro à etapa
+    const att: AttachGeo[] = [];
+    if (!isVertical) {
+      for (const n of notes) {
+        const a = box(nodeRefs.current[n.anchor]);
+        const b = box(noteRefs.current[n.id]);
+        if (!a || !b) continue;
+        const x = Math.min(Math.max(a.x + a.w / 2, b.x + 24), b.x + b.w - 24);
+        att.push({ x, y1: a.y + a.h, y2: b.y, delay: 400 + nodeById(n.anchor).col * 90 });
+      }
+    }
+    setAttaches(att);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow, lang]);
 
@@ -499,7 +722,7 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
     if (!wrap) return;
     const ro = new ResizeObserver(() => measure());
     ro.observe(wrap);
-    // fontes carregam depois e mudam a altura dos nós
+    // fontes e imagens carregam depois e mudam a altura dos cartões
     if (document.fonts?.ready) document.fonts.ready.then(() => measure());
     return () => ro.disconnect();
   }, [measure]);
@@ -510,118 +733,172 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
     return () => cancelAnimationFrame(id);
   }, [vertical, measure]);
 
-  const laneRow = (id: string) => laneIndex(id) + 2;
+  const renderNode = (node: GNode) => {
+    const [type, title, sub, ...details] = node.text[lang];
+    const lane = flow.lanes.find((l) => l.id === node.lane)!;
+    const glyph = GLYPH[node.text.pt[0]] ?? "•";
+    const tags = notes.filter((n) => n.anchor === node.id);
+    return (
+      <div
+        key={node.id}
+        ref={(el) => { nodeRefs.current[node.id] = el; }}
+        className={`gnode gnode-${node.kind}`}
+        style={
+          vertical
+            ? { ["--c" as string]: node.col }
+            : { gridRow: node.row, gridColumn: node.col, ["--c" as string]: node.col }
+        }
+      >
+        <div className="gnode-top">
+          {node.kind === "me" ? (
+            <img className="gnode-avatar" src={min(PHOTO)} alt="" loading="lazy" />
+          ) : node.kind === "ai" ? (
+            <span className="gnode-orb" aria-hidden="true" />
+          ) : (
+            <span className="gnode-glyph" aria-hidden="true">{glyph}</span>
+          )}
+          <div className="gnode-titles">
+            <span className="gnode-lane">{lane.label[lang]}</span>
+            <span className="gnode-title">{title}</span>
+            {sub ? <span className="gnode-sub">{sub}</span> : null}
+          </div>
+          <span className="gnode-meta">{String(stepOf(node.id)).padStart(2, "0")}</span>
+        </div>
+
+        {node.kind === "me" || node.badge || node.chips?.length || tags.length ? (
+          <div className="gnode-row">
+            <span className="visually-hidden">{type}. </span>
+            {node.kind === "me" ? <span className="pill pill-me">{t.myCall}</span> : null}
+            {node.badge ? <span className="pill pill-badge">{node.badge[lang]}</span> : null}
+            {node.chips?.length ? (
+              <span className="gnode-chips">
+                <span className="pill pill-stack">{t.stack}</span>
+                {node.chips.map((c) => (
+                  <LogoChip key={c} id={c} />
+                ))}
+              </span>
+            ) : null}
+            {tags.map((n) => (
+              <span key={n.id} className={`pill pill-${n.kind}`}>
+                {n.kind === "rule" ? t.ruleTag : t.logTag} ↓
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        {node.frames ? (
+          <div className="gnode-frames" aria-hidden="true">
+            <i /><i /><i className="is-pick" /><i />
+          </div>
+        ) : null}
+
+        {details.length ? <p className="gnode-details">{details.join(" · ")}</p> : null}
+        {node.example ? <NodeExample ex={node.example} lang={lang} /> : null}
+      </div>
+    );
+  };
 
   return (
-    <div
-      ref={wrapRef}
-      className={`graph ${vertical ? "is-vertical" : ""} ${seen ? "is-seen" : ""}`}
-      style={{ ["--cols" as string]: cols, ["--lanes" as string]: flow.lanes.length }}
-    >
-      {!vertical && (
-        <>
-          {Array.from({ length: cols }, (_, i) => (
-            <span key={`tick${i}`} className="graph-tick" style={{ gridColumn: i + 1 }} aria-hidden="true">
-              {String(i + 1).padStart(2, "0")}
-            </span>
-          ))}
-          {flow.lanes.map((lane) => (
-            <div key={lane.id} className="graph-lane" style={{ gridRow: laneRow(lane.id) }} aria-hidden="true">
-              <span className="graph-lane-label">{lane.label[lang]}</span>
-            </div>
-          ))}
-        </>
-      )}
+    <div className={`graph ${vertical ? "is-vertical" : ""} ${seen ? "is-seen" : ""}`}>
+      <div
+        ref={wrapRef}
+        className="graph-canvas"
+        style={{ ["--cols" as string]: cols, ["--rows" as string]: rows }}
+      >
+        {(vertical ? ordered : flow.nodes).map(renderNode)}
 
-      {(vertical ? ordered : flow.nodes).map((node) => {
-        const [type, title, ...fields] = node.text[lang];
-        const lane = flow.lanes.find((l) => l.id === node.lane)!;
-        return (
-          <div
-            key={node.id}
-            ref={(el) => { nodeRefs.current[node.id] = el; }}
-            className={`gnode gnode-${node.kind}`}
+        {notes.map((note) => (
+          <NoteCard
+            key={note.id}
+            note={note}
+            lang={lang}
+            noteRef={(el) => { noteRefs.current[note.id] = el; }}
             style={
               vertical
-                ? { ["--c" as string]: node.col }
-                : { gridRow: laneRow(node.lane), gridColumn: node.col, ["--c" as string]: node.col }
+                ? undefined
+                : { gridRow: note.row, gridColumn: `${note.col} / span ${note.span ?? 1}`, ["--c" as string]: note.col }
             }
-          >
-            <div className="gnode-head">
-              <span className={`flow-marker flow-marker-${node.kind}`} aria-hidden="true" />
-              <span className="gnode-type">{type}</span>
-              {vertical ? <span className="gnode-lane">{lane.label[lang]}</span> : null}
-            </div>
-            <div className="gnode-title">{title}</div>
-            {node.stack ? (
-              <div className="gnode-stack" aria-hidden="true">
-                <i /><i className="is-pick" /><i /><i />
-              </div>
-            ) : null}
-            {fields.length ? (
-              <ul className="gnode-fields">
-                {fields.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ul>
-            ) : null}
-            {node.example ? <NodeExample ex={node.example} lang={lang} /> : null}
-          </div>
-        );
-      })}
-
-      <ul
-        className="graph-legend"
-        style={vertical ? undefined : { gridRow: flow.lanes.length + 2, gridColumn: "1 / -1" }}
-      >
-        {(["me", "ai", "tool"] as Kind[]).map((k) => (
-          <li key={k}>
-            <span className={`flow-marker flow-marker-${k}`} aria-hidden="true" />
-            {UI[lang].legend[k]}
-          </li>
+          />
         ))}
+
+        <svg className="graph-edges" width={size.w} height={size.h} viewBox={`0 0 ${size.w || 1} ${size.h || 1}`} aria-hidden="true">
+          <defs>
+            <marker id={markerId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 8 4 L 0 8 z" className="graph-arrow" />
+            </marker>
+          </defs>
+          {attaches.map((a, i) => (
+            <line key={`a${i}`} className="edge-attach" x1={a.x} y1={a.y1} x2={a.x} y2={a.y2} style={{ ["--d" as string]: `${a.delay}ms` }} />
+          ))}
+          {edges.map((g, i) => (
+            <g key={i} className={`edge ${g.loop ? "edge-loop" : ""}`} style={{ ["--d" as string]: `${g.delay}ms` }}>
+              {g.loop ? (
+                <path className="edge-line" d={g.d} markerEnd={`url(#${markerId})`} />
+              ) : (
+                <path className="edge-line" d={g.d} pathLength={1} />
+              )}
+              <path className="edge-flow" d={g.d} pathLength={100} />
+              {g.ports.map(([x, y], j) => (
+                <circle key={j} className="edge-port" cx={x} cy={y} r={4} />
+              ))}
+            </g>
+          ))}
+        </svg>
+
+        {edges.map((g, i) =>
+          g.showLabel ? (
+            <span
+              key={`l${i}`}
+              className={`edge-label ${vertical ? "is-side" : ""} ${g.loop ? "is-loop" : ""}`}
+              style={{ left: g.lx, top: g.ly, ["--d" as string]: `${g.delay + 250}ms` }}
+              aria-hidden="true"
+            >
+              {g.label?.[lang]}
+            </span>
+          ) : null
+        )}
+      </div>
+
+      <ul className="graph-legend">
+        <li>
+          <img className="legend-avatar" src={min(PHOTO)} alt="" loading="lazy" />
+          {t.legend.me}
+        </li>
+        <li>
+          <span className="legend-orb" aria-hidden="true" />
+          {t.legend.ai}
+        </li>
+        <li>
+          <span className="legend-glyph" aria-hidden="true" />
+          {t.legend.tool}
+        </li>
         <li>
           <span className="legend-line" aria-hidden="true" />
-          {UI[lang].flow}
+          {t.flow}
         </li>
         <li>
           <span className="legend-line is-loop" aria-hidden="true" />
-          {UI[lang].back}
+          {t.back}
         </li>
         {flow.nodes.some((n) => n.example) ? (
           <li>
             <span className="legend-ex" aria-hidden="true" />
-            {UI[lang].example}
+            {t.example}
+          </li>
+        ) : null}
+        {notes.some((n) => n.kind === "rule") ? (
+          <li>
+            <span className="legend-rule" aria-hidden="true" />
+            {t.rule}
+          </li>
+        ) : null}
+        {notes.some((n) => n.kind === "log") ? (
+          <li>
+            <span className="legend-log" aria-hidden="true" />
+            {t.log}
           </li>
         ) : null}
       </ul>
-
-      <svg className="graph-edges" width={size.w} height={size.h} viewBox={`0 0 ${size.w || 1} ${size.h || 1}`} aria-hidden="true">
-        <defs>
-          <marker id={markerId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M 0 0 L 8 4 L 0 8 z" className="graph-arrow" />
-          </marker>
-        </defs>
-        {edges.map((g, i) => (
-          <g key={i} className={`edge ${g.loop ? "edge-loop" : ""}`} style={{ ["--d" as string]: `${g.delay}ms` }}>
-            <path className="edge-line" d={g.d} pathLength={1} markerEnd={`url(#${markerId})`} />
-            <path className="edge-flow" d={g.d} pathLength={100} />
-          </g>
-        ))}
-      </svg>
-
-      {edges.map((g, i) =>
-        g.showLabel ? (
-          <span
-            key={`l${i}`}
-            className={`edge-label ${vertical ? "is-side" : ""} ${g.loop ? "is-loop" : ""}`}
-            style={{ left: g.lx, top: g.ly, ["--d" as string]: `${g.delay + 250}ms` }}
-            aria-hidden="true"
-          >
-            {g.label?.[lang]}
-          </span>
-        ) : null
-      )}
     </div>
   );
 }
@@ -647,8 +924,8 @@ function FlowSlide({ flow, index, total, lang, active }: {
           io.disconnect();
         }
       },
-      // basta um pedaço à vista: os quadros com exemplos são altos e às vezes começam no meio da tela
-      { threshold: 0.15 }
+      // anima quando o topo do quadro passa de 80% da altura da tela (os quadros podem ser bem altos)
+      { threshold: 0, rootMargin: "0px 0px -20% 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -744,7 +1021,7 @@ export default function AiFlows({ lang }: { lang: Lang }) {
 
   return (
     <ExampleCtx.Provider value={setExample}>
-    <section className={`portfolio-flows ${interDisplay.variable} ${tasaOrbiter.variable}`} id="ia" aria-labelledby="flows-title">
+    <section className={`portfolio-flows ${tasaOrbiter.variable}`} id="ia" aria-labelledby="flows-title">
       <motion.div
         className="portfolio-flows-head"
         initial={from}
