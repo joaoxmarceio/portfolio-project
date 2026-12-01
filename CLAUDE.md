@@ -30,3 +30,9 @@ Estas regras do projeto valem mais que as das skills:
 ## Ambiente
 - Rodar: `npm install` uma vez, depois `npm run dev`, em `http://localhost:3000`.
 - Windows. Comandos de Mac (`lsof`, Homebrew) não valem aqui.
+
+## Qualidade e peso (protocolo)
+Regras, metas e rodada de auditoria em `docs/PROTOCOLO.md`. Resumo:
+- `npm run build` gera as miniaturas e roda `scripts/checar.mjs`, que barra o build. Se parar, corrija a causa; nunca afrouxe limite sem OK do João.
+- Arquivo que o site não usa sai de `public/` e vai para `arquivo-originais/` (fora do deploy).
+- Auditoria: no máximo uma rodada por vez (medir, corrigir só o que estourou meta, medir de novo). Achado novo vai para as pendências do protocolo.
