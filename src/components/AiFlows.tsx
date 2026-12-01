@@ -1016,6 +1016,46 @@ export default function AiFlows({ lang }: { lang: Lang }) {
     [open, goTo, reduce]
   );
 
+  // Link direto: joaomarceio.com.br/#ia abre a seção já nos diagramas; #ia-1 a #ia-5 abre no fluxo escolhido
+  useEffect(() => {
+    const timers: number[] = [];
+    const fromHash = () => {
+      const m = window.location.hash.match(/^#ia(?:-(\d))?$/i);
+      if (!m) return;
+      const i = m[1] ? Math.min(Math.max(Number(m[1]) - 1, 0), total - 1) : 0;
+      setOpen(true);
+      userMoved = false;
+      const align = () => {
+        if (userMoved) return;
+        const section = document.getElementById("ia");
+        if (!section) return;
+        const top = section.getBoundingClientRect().top;
+        if (Math.abs(top) < 4) return;
+        const lenis = (window as any).__lenis;
+        if (lenis?.scrollTo) lenis.scrollTo(top + window.scrollY, { immediate: true, force: true });
+        else window.scrollTo({ top: top + window.scrollY, behavior: "auto" });
+      };
+      timers.push(window.setTimeout(() => { align(); goTo(i); }, reduce ? 0 : 380));
+      // imagens acima da seção terminam de carregar depois e empurram a página: realinha enquanto a pessoa não rolar
+      [1100, 2200, 3600].forEach((ms) => timers.push(window.setTimeout(align, ms)));
+    };
+    let userMoved = false;
+    const markUser = () => { userMoved = true; };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    window.addEventListener("wheel", markUser, { passive: true });
+    window.addEventListener("touchstart", markUser, { passive: true });
+    window.addEventListener("keydown", markUser);
+    return () => {
+      window.removeEventListener("hashchange", fromHash);
+      window.removeEventListener("wheel", markUser);
+      window.removeEventListener("touchstart", markUser);
+      window.removeEventListener("keydown", markUser);
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const from = reduce ? { opacity: 0 } : { opacity: 0, transform: "translateY(30px)" };
   const to = reduce ? { opacity: 1 } : { opacity: 1, transform: "translateY(0px)" };
 
