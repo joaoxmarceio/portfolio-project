@@ -1,183 +1,458 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import "./ai-flows.css";
 
 type Lang = 'pt' | 'en';
 type Kind = 'me' | 'ai' | 'tool';
-type Step = { kind: Kind; label: string; note: string };
-type Flow = { title: string; text: string; steps: Step[]; loop: string };
+type T = { pt: string; en: string };
+const L = (pt: string, en: string): T => ({ pt, en });
 
-const copy: Record<Lang, {
-  eyebrow: string;
-  title: string;
-  lead: string;
-  legend: Record<Kind, string>;
-  prev: string;
-  next: string;
-  flows: Flow[];
-}> = {
+type GNode = {
+  id: string;
+  lane: string;
+  col: number;
+  kind: Kind;
+  // [tipo, título, ...campos]
+  text: { pt: string[]; en: string[] };
+  stack?: boolean;
+};
+type GEdge = { from: string; to: string; label?: T; loop?: boolean };
+type Flow = {
+  title: T;
+  text: T;
+  lanes: { id: string; label: T }[];
+  nodes: GNode[];
+  edges: GEdge[];
+  stack: T;
+  loop: T;
+};
+
+// Cada fato aqui vem de um fluxo real do João (repositórios, vault e rotinas).
+const FLOWS: Flow[] = [
+  {
+    title: L("Motion por código", "Code-driven motion"),
+    text: L(
+      "As variações saem de uma cena escrita em código e renderizada sozinha. Eu entro no brief e na escolha.",
+      "Variations come out of a scene written in code and rendered on its own. I step in at the brief and at the pick."
+    ),
+    lanes: [
+      { id: "me", label: L("Eu", "Me") },
+      { id: "ai", label: L("IA", "AI") },
+      { id: "local", label: L("PC local", "Local PC") },
+    ],
+    nodes: [
+      { id: "brief", lane: "me", col: 1, kind: "me", text: { pt: ["Entrada", "Brief", "skill brief-motion", "formato, ritmo e saída"], en: ["Input", "Brief", "brief-motion skill", "format, pace, output"] } },
+      { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "escreve a cena", "ajusta a cada rodada"], en: ["Agent", "Claude Code", "writes the scene", "adjusts each round"] } },
+      { id: "cena", lane: "local", col: 3, kind: "tool", text: { pt: ["Cena", "HTML + SVG + GSAP", "timeline em código", "conferência automática"], en: ["Scene", "HTML + SVG + GSAP", "timeline in code", "automated checks"] } },
+      { id: "render", lane: "local", col: 4, kind: "tool", text: { pt: ["Render", "Playwright + ffmpeg", "render.mjs", "quadros → vídeo"], en: ["Render", "Playwright + ffmpeg", "render.mjs", "frames → video"] } },
+      { id: "prancha", lane: "me", col: 5, kind: "me", stack: true, text: { pt: ["Decisão", "Prancha A/B", "comparo as variações"], en: ["Decision", "A/B board", "I compare variations"] } },
+      { id: "entrega", lane: "local", col: 6, kind: "tool", text: { pt: ["Saída", "Entrega", "MP4 1920×1080", "MOV com alfa"], en: ["Output", "Delivery", "MP4 1920×1080", "MOV with alpha"] } },
+    ],
+    edges: [
+      { from: "brief", to: "claude", label: L("brief.md", "brief.md") },
+      { from: "claude", to: "cena", label: L("código", "code") },
+      { from: "cena", to: "render", label: L("cena", "scene") },
+      { from: "render", to: "prancha", label: L("variações", "variants") },
+      { from: "prancha", to: "entrega", label: L("aprovada", "approved") },
+      { from: "prancha", to: "claude", label: L("ajuste", "changes"), loop: true },
+    ],
+    stack: L("Claude Code · Node · Playwright · Chrome · ffmpeg · GSAP", "Claude Code · Node · Playwright · Chrome · ffmpeg · GSAP"),
+    loop: L(
+      "Se nenhuma variação serve, o ajuste volta para o Claude e o render roda de novo.",
+      "If no variation works, the change goes back to Claude and the render runs again."
+    ),
+  },
+  {
+    title: L("After Effects e Blender por script", "After Effects and Blender through scripts"),
+    text: L(
+      "A IA comanda os dois programas em paralelo. A animação acontece dentro deles, sem vídeo gerado por IA.",
+      "AI drives both programs in parallel. The animation is built inside them, with no AI-generated video."
+    ),
+    lanes: [
+      { id: "me", label: L("Eu", "Me") },
+      { id: "ai", label: L("IA", "AI") },
+      { id: "ae", label: L("After Effects", "After Effects") },
+      { id: "bl", label: L("Blender", "Blender") },
+    ],
+    nodes: [
+      { id: "pedido", lane: "me", col: 1, kind: "me", text: { pt: ["Entrada", "Pedido", "o que a cena precisa", "referência e formato"], en: ["Input", "Request", "what the scene needs", "reference and format"] } },
+      { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "escreve o script", "um por programa"], en: ["Agent", "Claude Code", "writes the script", "one per program"] } },
+      { id: "ponte", lane: "ae", col: 3, kind: "tool", text: { pt: ["Ponte", "ponte.jsx", "roda dentro do AE", "executa o que chega"], en: ["Bridge", "ponte.jsx", "runs inside AE", "executes what arrives"] } },
+      { id: "mcp", lane: "bl", col: 3, kind: "tool", text: { pt: ["Ponte", "MCP do Blender", "executa Python (bpy)", "lê a cena e responde"], en: ["Bridge", "Blender MCP", "runs Python (bpy)", "reads the scene back"] } },
+      { id: "comp", lane: "ae", col: 4, kind: "tool", text: { pt: ["Cena", "Comp", "camadas, câmera, 3D", "blur na comp de saída"], en: ["Scene", "Comp", "layers, camera, 3D", "blur on the output comp"] } },
+      { id: "cenabl", lane: "bl", col: 4, kind: "tool", text: { pt: ["Cena", "Cena 3D", "objetos e materiais", "montados por script"], en: ["Scene", "3D scene", "objects and materials", "built by script"] } },
+      { id: "revisao", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Revisão", "confiro no programa"], en: ["Decision", "Review", "I check it in the app"] } },
+      { id: "renderae", lane: "ae", col: 6, kind: "tool", text: { pt: ["Saída", "Render AE", "do próprio programa"], en: ["Output", "AE render", "from the app itself"] } },
+      { id: "renderbl", lane: "bl", col: 6, kind: "tool", text: { pt: ["Saída", "Render Blender", "Cycles com OPTIX"], en: ["Output", "Blender render", "Cycles with OPTIX"] } },
+    ],
+    edges: [
+      { from: "pedido", to: "claude", label: L("pedido", "request") },
+      { from: "claude", to: "ponte", label: L(".jsx", ".jsx") },
+      { from: "claude", to: "mcp", label: L("Python", "Python") },
+      { from: "ponte", to: "comp" },
+      { from: "mcp", to: "cenabl" },
+      { from: "comp", to: "revisao" },
+      { from: "cenabl", to: "revisao" },
+      { from: "revisao", to: "renderae", label: L("ok", "ok") },
+      { from: "revisao", to: "renderbl", label: L("ok", "ok") },
+      { from: "revisao", to: "claude", label: L("correção", "fixes"), loop: true },
+    ],
+    stack: L("Claude Code · ExtendScript · MCP · Python · After Effects 2026 · Blender", "Claude Code · ExtendScript · MCP · Python · After Effects 2026 · Blender"),
+    loop: L("O que eu corrijo na revisão vira o próximo script.", "Whatever I fix in review becomes the next script."),
+  },
+  {
+    title: L("Posts no LinkedIn", "LinkedIn posts"),
+    text: L(
+      "Um sistema que escreve e publica sozinho todo dia, com regras que impedem inventar fato e um veto meu antes de sair.",
+      "A system that writes and publishes every day on its own, with rules that stop it from making things up and a veto from me before anything goes out."
+    ),
+    lanes: [
+      { id: "me", label: L("Eu", "Me") },
+      { id: "ai", label: L("IA", "AI") },
+      { id: "srv", label: L("Servidor", "Server") },
+      { id: "ext", label: L("Externo", "External") },
+    ],
+    nodes: [
+      { id: "radar", lane: "srv", col: 1, kind: "tool", text: { pt: ["Gatilho", "Radar", "cron-job.org, 8h", "Groq ranqueia notícias"], en: ["Trigger", "Radar", "cron-job.org, 8am", "Groq ranks the news"] } },
+      { id: "rotina", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Rotina na nuvem", "Claude, 9h35 e 15h", "segue ROTINA.md"], en: ["Agent", "Cloud routine", "Claude, 9:35 and 3pm", "follows ROTINA.md"] } },
+      { id: "checagem", lane: "ai", col: 3, kind: "ai", text: { pt: ["Checagem", "Regras + scanners", "fato só da fonte", "revisão do texto"], en: ["Checks", "Rules + scanners", "facts only from source", "copy review"] } },
+      { id: "fila", lane: "srv", col: 4, kind: "tool", text: { pt: ["Dados", "Branch dados", "fila/ e relatorios/", "no GitHub"], en: ["Data", "dados branch", "fila/ and relatorios/", "on GitHub"] } },
+      { id: "bot", lane: "ext", col: 5, kind: "tool", text: { pt: ["Aviso", "Bot no Telegram", "avisa antes de sair"], en: ["Notice", "Telegram bot", "warns before posting"] } },
+      { id: "veto", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Veto", "publicar, cancelar", "ou /pausar"], en: ["Decision", "Veto", "publish, cancel", "or /pausar"] } },
+      { id: "linkedin", lane: "ext", col: 6, kind: "tool", text: { pt: ["Saída", "API do LinkedIn", "10h30 e 17h", "imagem ou PDF"], en: ["Output", "LinkedIn API", "10:30am and 5pm", "image or PDF"] } },
+    ],
+    edges: [
+      { from: "radar", to: "rotina", label: L("pauta", "topic") },
+      { from: "rotina", to: "checagem", label: L("rascunho", "draft") },
+      { from: "checagem", to: "fila", label: L("post.json", "post.json") },
+      { from: "fila", to: "bot", label: L("aviso", "notice") },
+      { from: "bot", to: "veto" },
+      { from: "veto", to: "linkedin", label: L("publica", "publish") },
+    ],
+    stack: L(
+      "Rotinas do Claude · Vercel · GitHub · Groq · Telegram · API do LinkedIn · cron-job.org",
+      "Claude routines · Vercel · GitHub · Groq · Telegram · LinkedIn API · cron-job.org"
+    ),
+    loop: L(
+      "Se a checagem falha, o post não entra na fila e o motivo vai para um relatório.",
+      "If a check fails, the post stays out of the queue and the reason goes into a report."
+    ),
+  },
+  {
+    title: L("Memória entre projetos", "Memory across projects"),
+    text: L(
+      "Regras e decisões ficam num vault versionado. A IA lê o mapa antes de trabalhar e só grava com o meu OK.",
+      "Rules and decisions live in a versioned vault. AI reads the map before working and only writes with my OK."
+    ),
+    lanes: [
+      { id: "me", label: L("Eu", "Me") },
+      { id: "ai", label: L("IA", "AI") },
+      { id: "files", label: L("Arquivos", "Files") },
+      { id: "gh", label: L("GitHub", "GitHub") },
+    ],
+    nodes: [
+      { id: "tarefa", lane: "me", col: 1, kind: "me", text: { pt: ["Entrada", "Tarefa", "em qualquer projeto"], en: ["Input", "Task", "in any project"] } },
+      { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "CLAUDE.md global", "e o do projeto"], en: ["Agent", "Claude Code", "global CLAUDE.md", "and the project's"] } },
+      { id: "index", lane: "files", col: 3, kind: "tool", text: { pt: ["Mapa", "00-INDEX.md", "uma linha por nota"], en: ["Map", "00-INDEX.md", "one line per note"] } },
+      { id: "notas", lane: "files", col: 4, kind: "tool", text: { pt: ["Contexto", "Notas do projeto", "regras, decisões", "pendências"], en: ["Context", "Project notes", "rules, decisions", "open items"] } },
+      { id: "trabalho", lane: "ai", col: 4, kind: "ai", text: { pt: ["Execução", "Trabalho", "segue as regras", "propõe o que gravar"], en: ["Execution", "Work", "follows the rules", "proposes what to save"] } },
+      { id: "aprov", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Aprovação", "grava só com OK", "status: rascunho"], en: ["Decision", "Approval", "saves only with OK", "status: draft"] } },
+      { id: "vault", lane: "gh", col: 6, kind: "tool", text: { pt: ["Sync", "vault-claude", "sync a cada 15 min", "lido também na nuvem"], en: ["Sync", "vault-claude", "syncs every 15 min", "also read in the cloud"] } },
+    ],
+    edges: [
+      { from: "tarefa", to: "claude" },
+      { from: "claude", to: "index", label: L("lê", "reads") },
+      { from: "index", to: "notas", label: L("filtra", "filters") },
+      { from: "notas", to: "trabalho", label: L("contexto", "context") },
+      { from: "trabalho", to: "aprov", label: L("proposta", "proposal") },
+      { from: "aprov", to: "vault", label: L("nota nova", "new note") },
+      { from: "vault", to: "claude", label: L("próxima tarefa", "next task"), loop: true },
+    ],
+    stack: L("Obsidian · Markdown · Git · GitHub · Agendador do Windows · Claude Code", "Obsidian · Markdown · Git · GitHub · Windows Task Scheduler · Claude Code"),
+    loop: L("Cada decisão aprovada volta para o vault e vale nas próximas tarefas.", "Each approved decision goes back into the vault and applies to the next tasks."),
+  },
+  {
+    title: L("Sites", "Websites"),
+    text: L(
+      "Do pedido ao site no ar, com build obrigatório e uma prévia que eu aprovo antes. Esta seção foi feita assim.",
+      "From request to live site, with a required build and a preview I approve first. This section was built this way."
+    ),
+    lanes: [
+      { id: "me", label: L("Eu", "Me") },
+      { id: "ai", label: L("IA", "AI") },
+      { id: "repo", label: L("Repositório", "Repository") },
+      { id: "vercel", label: L("Vercel", "Vercel") },
+    ],
+    nodes: [
+      { id: "pedido", lane: "me", col: 1, kind: "me", text: { pt: ["Entrada", "Pedido", "o que muda e por quê"], en: ["Input", "Request", "what changes and why"] } },
+      { id: "claude", lane: "ai", col: 2, kind: "ai", text: { pt: ["Agente", "Claude Code", "Next.js + React", "testa no navegador"], en: ["Agent", "Claude Code", "Next.js + React", "tests in the browser"] } },
+      { id: "build", lane: "repo", col: 3, kind: "tool", text: { pt: ["Gate", "Build", "npm run build passa", "push na branch"], en: ["Gate", "Build", "npm run build passes", "push to a branch"] } },
+      { id: "previa", lane: "vercel", col: 4, kind: "tool", text: { pt: ["Prévia", "Deploy da branch", "link próprio", "fora do ar"], en: ["Preview", "Branch deploy", "its own link", "not live"] } },
+      { id: "revisao", lane: "me", col: 5, kind: "me", text: { pt: ["Decisão", "Revisão", "aprovo ou peço ajuste"], en: ["Decision", "Review", "approve or ask for changes"] } },
+      { id: "prod", lane: "vercel", col: 6, kind: "tool", text: { pt: ["Produção", "main", "merge com meu OK", "joaomarceio.com.br"], en: ["Production", "main", "merge with my OK", "joaomarceio.com.br"] } },
+    ],
+    edges: [
+      { from: "pedido", to: "claude" },
+      { from: "claude", to: "build", label: L("código", "code") },
+      { from: "build", to: "previa", label: L("push", "push") },
+      { from: "previa", to: "revisao", label: L("link", "link") },
+      { from: "revisao", to: "prod", label: L("merge", "merge") },
+      { from: "revisao", to: "claude", label: L("ajuste", "changes"), loop: true },
+    ],
+    stack: L("Claude Code · Next.js · React · GSAP · Framer Motion · Git · Vercel", "Claude Code · Next.js · React · GSAP · Framer Motion · Git · Vercel"),
+    loop: L(
+      "Esta seção está numa prévia assim, esperando a minha aprovação.",
+      "This section sits in a preview like this, waiting for my approval."
+    ),
+  },
+];
+
+const UI = {
   pt: {
     eyebrow: "Processo",
     title: "IA no processo",
-    lead: "Como a IA entra no meu trabalho, etapa por etapa. Os quadrados brancos são os pontos em que eu decido.",
-    legend: { me: "Decisão minha", ai: "IA", tool: "Ferramenta" },
+    lead: "Os sistemas que montei para trabalhar com IA, desenhados como funcionam: quem faz cada etapa, por onde os arquivos passam e onde eu decido.",
+    legend: { me: "Decisão minha", ai: "IA", tool: "Ferramenta" } as Record<Kind, string>,
+    flow: "Fluxo de dados",
+    back: "Retorno",
     prev: "Fluxo anterior",
     next: "Próximo fluxo",
-    flows: [
-      {
-        title: "Motion por código",
-        text: "As variações de uma peça saem de uma cena escrita em código, e não animadas quadro a quadro.",
-        steps: [
-          { kind: "me", label: "Brief", note: "Eu defino a peça, o formato e o movimento" },
-          { kind: "ai", label: "Claude Code", note: "Escreve a cena" },
-          { kind: "tool", label: "HTML + GSAP", note: "A animação em código" },
-          { kind: "tool", label: "Playwright + ffmpeg", note: "Render automático das variações" },
-          { kind: "me", label: "Escolha", note: "Escolho uma ou peço outra rodada" },
-          { kind: "tool", label: "Entrega", note: "MP4, ou MOV com fundo transparente" },
-        ],
-        loop: "Se nenhuma variação serve, o ajuste volta para o Claude e o render roda de novo.",
-      },
-      {
-        title: "After Effects e Blender por script",
-        text: "A IA comanda os programas de produção. A animação acontece dentro deles, sem vídeo gerado por IA.",
-        steps: [
-          { kind: "me", label: "Pedido", note: "O que a cena precisa ter" },
-          { kind: "ai", label: "Claude Code", note: "Escreve o script" },
-          { kind: "tool", label: "Ponte", note: "Script no After Effects, MCP no Blender" },
-          { kind: "tool", label: "Programa", note: "After Effects ou Blender executa" },
-          { kind: "me", label: "Revisão", note: "Confiro dentro do programa" },
-          { kind: "tool", label: "Render", note: "Saída final do próprio programa" },
-        ],
-        loop: "O que eu corrijo na revisão vira o próximo script.",
-      },
-      {
-        title: "Posts no LinkedIn",
-        text: "Um sistema que escreve e publica sozinho, com regras que impedem inventar fato.",
-        steps: [
-          { kind: "tool", label: "Pauta", note: "Radar de notícias ou banco dos meus projetos" },
-          { kind: "ai", label: "Rotina na nuvem", note: "O Claude escreve no horário marcado" },
-          { kind: "ai", label: "Checagem", note: "Fato só da fonte e revisão do texto" },
-          { kind: "me", label: "Fila", note: "Aviso no Telegram; eu posso vetar" },
-          { kind: "tool", label: "Publicação", note: "API oficial do LinkedIn" },
-        ],
-        loop: "Se a checagem falha, o post não entra na fila e o motivo vai para um relatório.",
-      },
-      {
-        title: "Memória entre projetos",
-        text: "Regras e decisões ficam num só lugar, e a IA lê antes de começar qualquer tarefa.",
-        steps: [
-          { kind: "tool", label: "Vault no Obsidian", note: "Regras, decisões e pendências" },
-          { kind: "tool", label: "GitHub", note: "Sincroniza a cada 15 minutos" },
-          { kind: "ai", label: "Claude", note: "Lê o índice no começo da tarefa" },
-          { kind: "ai", label: "Trabalho", note: "Segue as regras do projeto" },
-          { kind: "me", label: "Aprovação", note: "Nada entra no vault sem o meu OK" },
-        ],
-        loop: "Cada decisão nova volta para o vault e vale nas próximas tarefas.",
-      },
-      {
-        title: "Sites",
-        text: "Do pedido ao site no ar, com uma prévia que eu aprovo antes. Esta seção foi feita assim.",
-        steps: [
-          { kind: "me", label: "Pedido", note: "O que muda e por quê" },
-          { kind: "ai", label: "Claude Code", note: "Escreve e testa o código" },
-          { kind: "tool", label: "Branch", note: "Gera uma prévia na Vercel" },
-          { kind: "me", label: "Revisão", note: "Aprovo a prévia ou peço ajuste" },
-          { kind: "tool", label: "No ar", note: "Publicado pela Vercel" },
-        ],
-        loop: "Sem a minha aprovação, nada sai da prévia.",
-      },
-    ],
+    stack: "Stack",
   },
   en: {
     eyebrow: "Process",
     title: "AI in the process",
-    lead: "How AI fits into my work, step by step. The white squares are the points where I decide.",
-    legend: { me: "My call", ai: "AI", tool: "Tool" },
+    lead: "The systems I built to work with AI, drawn the way they run: who handles each step, where the files go and where I decide.",
+    legend: { me: "My call", ai: "AI", tool: "Tool" } as Record<Kind, string>,
+    flow: "Data flow",
+    back: "Feedback loop",
     prev: "Previous flow",
     next: "Next flow",
-    flows: [
-      {
-        title: "Code-driven motion",
-        text: "A piece's variations come out of a scene written in code instead of being animated frame by frame.",
-        steps: [
-          { kind: "me", label: "Brief", note: "I set the piece, the format and the motion" },
-          { kind: "ai", label: "Claude Code", note: "Writes the scene" },
-          { kind: "tool", label: "HTML + GSAP", note: "The animation, in code" },
-          { kind: "tool", label: "Playwright + ffmpeg", note: "Renders the variations automatically" },
-          { kind: "me", label: "Pick", note: "I pick one or ask for another round" },
-          { kind: "tool", label: "Delivery", note: "MP4, or MOV with a transparent background" },
-        ],
-        loop: "If no variation works, the change goes back to Claude and the render runs again.",
-      },
-      {
-        title: "After Effects and Blender through scripts",
-        text: "AI drives the production software. The animation is built inside it, with no AI-generated video.",
-        steps: [
-          { kind: "me", label: "Request", note: "What the scene needs" },
-          { kind: "ai", label: "Claude Code", note: "Writes the script" },
-          { kind: "tool", label: "Bridge", note: "Script in After Effects, MCP in Blender" },
-          { kind: "tool", label: "Software", note: "After Effects or Blender runs it" },
-          { kind: "me", label: "Review", note: "I check it inside the software" },
-          { kind: "tool", label: "Render", note: "Final output from the software itself" },
-        ],
-        loop: "Whatever I fix in review becomes the next script.",
-      },
-      {
-        title: "LinkedIn posts",
-        text: "A system that writes and publishes on its own, with rules that stop it from making things up.",
-        steps: [
-          { kind: "tool", label: "Topic", note: "News radar or my project bank" },
-          { kind: "ai", label: "Cloud routine", note: "Claude writes at a set time" },
-          { kind: "ai", label: "Checks", note: "Facts only from the source, copy review" },
-          { kind: "me", label: "Queue", note: "Telegram notice; I can veto" },
-          { kind: "tool", label: "Publishing", note: "Official LinkedIn API" },
-        ],
-        loop: "If a check fails, the post stays out of the queue and the reason goes into a report.",
-      },
-      {
-        title: "Memory across projects",
-        text: "Rules and decisions live in one place, and AI reads them before starting any task.",
-        steps: [
-          { kind: "tool", label: "Obsidian vault", note: "Rules, decisions and open items" },
-          { kind: "tool", label: "GitHub", note: "Syncs every 15 minutes" },
-          { kind: "ai", label: "Claude", note: "Reads the index at the start of a task" },
-          { kind: "ai", label: "Work", note: "Follows the project's rules" },
-          { kind: "me", label: "Approval", note: "Nothing goes into the vault without my OK" },
-        ],
-        loop: "Each new decision goes back into the vault and applies to the next tasks.",
-      },
-      {
-        title: "Websites",
-        text: "From request to live site, with a preview I approve first. This section was built this way.",
-        steps: [
-          { kind: "me", label: "Request", note: "What changes and why" },
-          { kind: "ai", label: "Claude Code", note: "Writes and tests the code" },
-          { kind: "tool", label: "Branch", note: "Creates a Vercel preview" },
-          { kind: "me", label: "Review", note: "I approve the preview or ask for changes" },
-          { kind: "tool", label: "Live", note: "Published by Vercel" },
-        ],
-        loop: "Without my approval, nothing leaves the preview.",
-      },
-    ],
+    stack: "Stack",
   },
 };
 
 const enterSpring = { type: "spring" as const, stiffness: 50, damping: 15 };
 
-function Marker({ kind }: { kind: Kind }) {
-  return <span className={`flow-marker flow-marker-${kind}`} aria-hidden="true" />;
+type Box = { x: number; y: number; w: number; h: number };
+type EdgeGeo = { d: string; lx: number; ly: number; showLabel: boolean; delay: number; loop: boolean; label?: T };
+
+/** Ponto da curva cúbica em t = 0,5. */
+const mid = (p0: number, p1: number, p2: number, p3: number) => 0.125 * p0 + 0.375 * p1 + 0.375 * p2 + 0.125 * p3;
+
+function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const nodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [vertical, setVertical] = useState(false);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [edges, setEdges] = useState<EdgeGeo[]>([]);
+  const markerId = `arrow-${flow.title.en.replace(/[^a-z]/gi, "")}`;
+  const laneIndex = (id: string) => flow.lanes.findIndex((l) => l.id === id);
+  const cols = Math.max(...flow.nodes.map((n) => n.col));
+
+  // Ordem de leitura no modo vertical: coluna, depois raia
+  const ordered = [...flow.nodes].sort((a, b) => a.col - b.col || laneIndex(a.lane) - laneIndex(b.lane));
+
+  const measure = useCallback(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const isVertical = wrap.clientWidth < 720;
+    setVertical(isVertical);
+    setSize({ w: wrap.clientWidth, h: wrap.clientHeight });
+
+    const box = (id: string): Box | null => {
+      const el = nodeRefs.current[id];
+      if (!el) return null;
+      return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+    };
+    const order = (id: string) => ordered.findIndex((n) => n.id === id);
+    const nodeById = (id: string) => flow.nodes.find((n) => n.id === id)!;
+
+    const geos: EdgeGeo[] = [];
+    for (const e of flow.edges) {
+      const a = box(e.from);
+      const b = box(e.to);
+      if (!a || !b) continue;
+      const na = nodeById(e.from);
+      const nb = nodeById(e.to);
+      const delay = 150 + na.col * 90;
+      let sx: number, sy: number, ex: number, ey: number, c1x: number, c1y: number, c2x: number, c2y: number;
+      let showLabel = true;
+
+      if (!isVertical) {
+        if (e.loop) {
+          // Retorno: sai pelo topo, passa acima das raias e desce no destino
+          sx = a.x + a.w / 2; sy = a.y;
+          ex = b.x + b.w / 2; ey = b.y;
+          const top = 6;
+          c1x = sx; c1y = top; c2x = ex; c2y = top;
+        } else if (na.col === nb.col) {
+          const down = laneIndex(na.lane) < laneIndex(nb.lane);
+          sx = a.x + a.w / 2; sy = down ? a.y + a.h : a.y;
+          ex = b.x + b.w / 2; ey = down ? b.y : b.y + b.h;
+          const dy = (ey - sy) / 2;
+          c1x = sx; c1y = sy + dy; c2x = ex; c2y = ey - dy;
+        } else {
+          sx = a.x + a.w; sy = a.y + a.h / 2;
+          ex = b.x; ey = b.y + b.h / 2;
+          const dx = (ex - sx) / 2;
+          c1x = sx + dx; c1y = sy; c2x = ex - dx; c2y = ey;
+        }
+      } else {
+        const oa = order(e.from);
+        const ob = order(e.to);
+        if (!e.loop && ob === oa + 1) {
+          sx = a.x + a.w / 2; sy = a.y + a.h;
+          ex = b.x + b.w / 2; ey = b.y;
+          const dy = (ey - sy) / 2;
+          c1x = sx; c1y = sy + dy; c2x = ex; c2y = ey - dy;
+        } else if (!e.loop && ob > oa) {
+          // Pula etapas: contorna pela esquerda
+          sx = a.x; sy = a.y + a.h / 2;
+          ex = b.x; ey = b.y + b.h / 2;
+          c1x = sx - 22; c1y = sy; c2x = ex - 22; c2y = ey;
+          showLabel = false;
+        } else {
+          // Retorno: contorna pela direita
+          sx = a.x + a.w; sy = a.y + a.h / 2;
+          ex = b.x + b.w; ey = b.y + b.h / 2;
+          c1x = sx + 22; c1y = sy; c2x = ex + 22; c2y = ey;
+          showLabel = false;
+        }
+      }
+
+      geos.push({
+        d: `M ${sx} ${sy} C ${c1x} ${c1y} ${c2x} ${c2y} ${ex} ${ey}`,
+        lx: mid(sx, c1x, c2x, ex),
+        ly: mid(sy, c1y, c2y, ey),
+        showLabel: showLabel && !!e.label,
+        delay,
+        loop: !!e.loop,
+        label: e.label,
+      });
+    }
+    setEdges(geos);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow, lang]);
+
+  useLayoutEffect(() => {
+    measure();
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(wrap);
+    // fontes carregam depois e mudam a altura dos nós
+    if (document.fonts?.ready) document.fonts.ready.then(() => measure());
+    return () => ro.disconnect();
+  }, [measure]);
+
+  // Depois de trocar entre horizontal e vertical, o layout muda: mede de novo
+  useEffect(() => {
+    const id = requestAnimationFrame(() => measure());
+    return () => cancelAnimationFrame(id);
+  }, [vertical, measure]);
+
+  const laneRow = (id: string) => laneIndex(id) + 2;
+
+  return (
+    <div
+      ref={wrapRef}
+      className={`graph ${vertical ? "is-vertical" : ""} ${seen ? "is-seen" : ""}`}
+      style={{ ["--cols" as string]: cols, ["--lanes" as string]: flow.lanes.length }}
+    >
+      {!vertical && (
+        <>
+          {Array.from({ length: cols }, (_, i) => (
+            <span key={`tick${i}`} className="graph-tick" style={{ gridColumn: i + 1 }} aria-hidden="true">
+              {String(i + 1).padStart(2, "0")}
+            </span>
+          ))}
+          {flow.lanes.map((lane) => (
+            <div key={lane.id} className="graph-lane" style={{ gridRow: laneRow(lane.id) }} aria-hidden="true">
+              <span className="graph-lane-label">{lane.label[lang]}</span>
+            </div>
+          ))}
+        </>
+      )}
+
+      {(vertical ? ordered : flow.nodes).map((node) => {
+        const [type, title, ...fields] = node.text[lang];
+        const lane = flow.lanes.find((l) => l.id === node.lane)!;
+        return (
+          <div
+            key={node.id}
+            ref={(el) => { nodeRefs.current[node.id] = el; }}
+            className={`gnode gnode-${node.kind}`}
+            style={
+              vertical
+                ? { ["--c" as string]: node.col }
+                : { gridRow: laneRow(node.lane), gridColumn: node.col, ["--c" as string]: node.col }
+            }
+          >
+            <div className="gnode-head">
+              <span className={`flow-marker flow-marker-${node.kind}`} aria-hidden="true" />
+              <span className="gnode-type">{type}</span>
+              {vertical ? <span className="gnode-lane">{lane.label[lang]}</span> : null}
+            </div>
+            <div className="gnode-title">{title}</div>
+            {node.stack ? (
+              <div className="gnode-stack" aria-hidden="true">
+                <i /><i className="is-pick" /><i /><i />
+              </div>
+            ) : null}
+            {fields.length ? (
+              <ul className="gnode-fields">
+                {fields.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        );
+      })}
+
+      <svg className="graph-edges" width={size.w} height={size.h} viewBox={`0 0 ${size.w || 1} ${size.h || 1}`} aria-hidden="true">
+        <defs>
+          <marker id={markerId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 8 4 L 0 8 z" className="graph-arrow" />
+          </marker>
+        </defs>
+        {edges.map((g, i) => (
+          <g key={i} className={`edge ${g.loop ? "edge-loop" : ""}`} style={{ ["--d" as string]: `${g.delay}ms` }}>
+            <path className="edge-line" d={g.d} pathLength={1} markerEnd={`url(#${markerId})`} />
+            <path className="edge-flow" d={g.d} pathLength={100} />
+          </g>
+        ))}
+      </svg>
+
+      {edges.map((g, i) =>
+        g.showLabel ? (
+          <span
+            key={`l${i}`}
+            className={`edge-label ${vertical ? "is-side" : ""} ${g.loop ? "is-loop" : ""}`}
+            style={{ left: g.lx, top: g.ly, ["--d" as string]: `${g.delay + 250}ms` }}
+            aria-hidden="true"
+          >
+            {g.label?.[lang]}
+          </span>
+        ) : null
+      )}
+    </div>
+  );
 }
 
-function FlowSlide({ flow, index, total, legend }: {
+function FlowSlide({ flow, index, total, lang, active }: {
   flow: Flow;
   index: number;
   total: number;
-  legend: Record<Kind, string>;
+  lang: Lang;
+  active: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [seen, setSeen] = useState(false);
+  const t = UI[lang];
 
   useEffect(() => {
     const el = ref.current;
@@ -189,7 +464,7 @@ function FlowSlide({ flow, index, total, legend }: {
           io.disconnect();
         }
       },
-      { threshold: 0.6 }
+      { threshold: 0.5 }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -198,48 +473,41 @@ function FlowSlide({ flow, index, total, legend }: {
   return (
     <article
       ref={ref}
-      className={`flow-slide ${seen ? "is-on" : ""}`}
+      className={`flow-slide ${active ? "is-active" : ""}`}
       aria-roledescription="slide"
-      aria-label={`${index + 1} / ${total}: ${flow.title}`}
+      aria-label={`${index + 1} / ${total}: ${flow.title[lang]}`}
     >
       <header className="flow-slide-head">
         <span className="flow-slide-count">
           {String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
         </span>
-        <h3 className="flow-slide-title">{flow.title}</h3>
-        <p className="flow-slide-text">{flow.text}</p>
+        <h3 className="flow-slide-title">{flow.title[lang]}</h3>
+        <p className="flow-slide-text">{flow.text[lang]}</p>
       </header>
 
-      <ol className="flow-steps" style={{ ["--n" as string]: flow.steps.length }}>
-        {flow.steps.map((step, i) => (
-          <li className={`flow-step flow-step-${step.kind}`} key={step.label} style={{ ["--i" as string]: i }}>
-            {i > 0 ? <span className="flow-link" aria-hidden="true" /> : null}
-            <div className="flow-node">
-              <Marker kind={step.kind} />
-              <span className="visually-hidden">{legend[step.kind]}: </span>
-              <span className="flow-node-label">{step.label}</span>
-              <span className="flow-node-note">{step.note}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Graph flow={flow} lang={lang} seen={seen} />
 
-      <p className="flow-loop">
-        <span aria-hidden="true">↺</span>
-        {flow.loop}
-      </p>
+      <footer className="flow-slide-foot">
+        <p className="flow-loop">
+          <span aria-hidden="true">↺</span>
+          {flow.loop[lang]}
+        </p>
+        <p className="flow-stack">
+          <span>{t.stack}</span>
+          {flow.stack[lang]}
+        </p>
+      </footer>
     </article>
   );
 }
 
 export default function AiFlows({ lang }: { lang: Lang }) {
-  const t = copy[lang];
+  const t = UI[lang];
   const reduce = useReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
-  const total = t.flows.length;
+  const total = FLOWS.length;
 
-  // Qual slide está mais à vista no trilho
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
@@ -247,16 +515,14 @@ export default function AiFlows({ lang }: { lang: Lang }) {
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActive(slides.indexOf(entry.target as HTMLElement));
-          }
+          if (entry.isIntersecting) setActive(slides.indexOf(entry.target as HTMLElement));
         });
       },
       { root: track, threshold: 0.6 }
     );
     slides.forEach((s) => io.observe(s));
     return () => io.disconnect();
-  }, [lang]);
+  }, []);
 
   const goTo = useCallback(
     (i: number) => {
@@ -265,10 +531,8 @@ export default function AiFlows({ lang }: { lang: Lang }) {
       const slides = track.querySelectorAll<HTMLElement>(".flow-slide");
       const target = slides[Math.max(0, Math.min(total - 1, i))];
       if (!target) return;
-      track.scrollTo({
-        left: target.offsetLeft - track.offsetLeft - parseFloat(getComputedStyle(track).paddingLeft || "0"),
-        behavior: reduce ? "auto" : "smooth",
-      });
+      const pad = parseFloat(getComputedStyle(track).paddingLeft || "0");
+      track.scrollTo({ left: target.offsetLeft - track.offsetLeft - pad, behavior: reduce ? "auto" : "smooth" });
     },
     [reduce, total]
   );
@@ -295,28 +559,24 @@ export default function AiFlows({ lang }: { lang: Lang }) {
           <ul className="flow-legend">
             {(["me", "ai", "tool"] as Kind[]).map((k) => (
               <li key={k}>
-                <Marker kind={k} />
+                <span className={`flow-marker flow-marker-${k}`} aria-hidden="true" />
                 {t.legend[k]}
               </li>
             ))}
+            <li>
+              <span className="legend-line" aria-hidden="true" />
+              {t.flow}
+            </li>
+            <li>
+              <span className="legend-line is-loop" aria-hidden="true" />
+              {t.back}
+            </li>
           </ul>
           <div className="flow-controls">
-            <button
-              type="button"
-              className="flow-btn"
-              onClick={() => goTo(active - 1)}
-              disabled={active === 0}
-              aria-label={t.prev}
-            >
+            <button type="button" className="flow-btn" onClick={() => goTo(active - 1)} disabled={active === 0} aria-label={t.prev}>
               ←
             </button>
-            <button
-              type="button"
-              className="flow-btn"
-              onClick={() => goTo(active + 1)}
-              disabled={active === total - 1}
-              aria-label={t.next}
-            >
+            <button type="button" className="flow-btn" onClick={() => goTo(active + 1)} disabled={active === total - 1} aria-label={t.next}>
               →
             </button>
           </div>
@@ -332,14 +592,14 @@ export default function AiFlows({ lang }: { lang: Lang }) {
         aria-label={t.title}
         data-lenis-prevent
       >
-        {t.flows.map((flow, i) => (
-          <FlowSlide key={`${lang}-${flow.title}`} flow={flow} index={i} total={total} legend={t.legend} />
+        {FLOWS.map((flow, i) => (
+          <FlowSlide key={flow.title.en} flow={flow} index={i} total={total} lang={lang} active={i === active} />
         ))}
       </div>
 
       <div className="flow-dots" aria-hidden="true">
-        {t.flows.map((flow, i) => (
-          <span key={flow.title} className={`flow-dot ${i === active ? "is-active" : ""}`} />
+        {FLOWS.map((flow, i) => (
+          <span key={flow.title.en} className={`flow-dot ${i === active ? "is-active" : ""}`} />
         ))}
       </div>
     </section>
