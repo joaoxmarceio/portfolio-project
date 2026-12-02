@@ -284,7 +284,13 @@
   padding: 28px;
   border: 1px solid var(--flow-line);
   border-radius: 18px;
-  background: var(--flow-card);
+  /* Um fundo só no cartão inteiro: o mesmo do campo do diagrama (preto-azulado, brilho azul e grade de pontos) */
+  background-color: #0e0e10;
+  background-image:
+    radial-gradient(1100px 700px at 60% 60%, rgba(70, 90, 200, 0.08), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: auto, 22px 22px;
+  background-position: 0 0, 11px 11px;
   min-width: 0;
 }
 
@@ -310,14 +316,8 @@
 }
 
 /* ---------- Diagrama ---------- */
+/* O diagrama não tem fundo próprio: usa o do cartão, sem troca no meio */
 .graph {
-  border: 1px solid var(--flow-line);
-  border-radius: 14px;
-  background-color: #0e0e10;
-  background-image:
-    radial-gradient(900px 500px at 60% 55%, rgba(70, 90, 200, 0.08), transparent 70%),
-    radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: auto, 22px 22px;
   overflow: hidden;
 }
 
@@ -329,7 +329,7 @@
   align-items: start;
   column-gap: 52px;
   row-gap: 52px;
-  padding: 76px 24px 32px;
+  padding: 76px 0 32px;
 }
 
 /* Cartões */
@@ -848,12 +848,11 @@ ul.gnote-log li.is-result::before {
 .graph-legend {
   list-style: none;
   margin: 0;
-  padding: 12px 24px 13px;
+  padding: 14px 0 2px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(14, 14, 16, 0.9);
 }
 
 .graph-legend li {
