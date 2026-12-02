@@ -312,7 +312,7 @@ const UI = {
     eyebrow: "Processo",
     title: "IA no processo",
     lead: "Os sistemas que montei para trabalhar com IA, desenhados como funcionam: quem faz cada etapa, por onde os arquivos passam e onde eu decido.",
-    legend: { me: "Decisão minha", ai: "IA", tool: "Ferramenta" } as Record<Kind, string>,
+    legend: { me: "Decisão minha", ai: "IA (Claude)", tool: "Ferramenta (logotipo)" } as Record<Kind, string>,
     flow: "Fluxo",
     back: "Retorno",
     prev: "Fluxo anterior",
@@ -333,7 +333,7 @@ const UI = {
     eyebrow: "Process",
     title: "AI in the process",
     lead: "The systems I built to work with AI, drawn the way they run: who handles each step, where the files go and where I decide.",
-    legend: { me: "My call", ai: "AI", tool: "Tool" } as Record<Kind, string>,
+    legend: { me: "My call", ai: "AI (Claude)", tool: "Tool (logo)" } as Record<Kind, string>,
     flow: "Flow",
     back: "Feedback loop",
     prev: "Previous flow",
@@ -352,11 +352,68 @@ const UI = {
   },
 };
 
-// Ícone das ferramentas pelo tipo da etapa
-const GLYPH: Record<string, string> = {
-  Cena: "{ }", Render: "▶", Saída: "↗", Ponte: "⇄", Gatilho: "◷", Dados: "≡", Aviso: "!",
-  Mapa: "#", Contexto: "§", Sync: "⟳", Gate: "✓", Prévia: "◐", Produção: "●",
-};
+// Mascote do Claude em voxels (3D feito em CSS): grade de 13 x 9 unidades, vista de frente.
+// [x, y, largura, altura, profundidade]
+type Vox = [number, number, number, number, number];
+const MASCOT_PARTS: Vox[] = [
+  [2, 0, 9, 6, 4],   // corpo
+  [0, 2, 2, 2, 2],   // braço esquerdo
+  [11, 2, 2, 2, 2],  // braço direito
+  [2, 6, 1, 3, 2],   // pernas
+  [4, 6, 1, 3, 2],
+  [8, 6, 1, 3, 2],
+  [10, 6, 1, 3, 2],
+];
+const MASCOT_EYES: [number, number][] = [[3, 1], [9, 1]];
+
+function Mascot({ size }: { size: number }) {
+  const u = size / 13;
+  return (
+    <span className="mascot" style={{ width: size, height: size }} aria-hidden="true">
+      <span className="mascot-rig" style={{ width: 13 * u, height: 9 * u }}>
+        {MASCOT_PARTS.map(([x, y, w, h, d], i) => {
+          const W = w * u, H = h * u, D = d * u;
+          return (
+            <span key={i} className="vox" style={{ left: x * u, top: y * u, width: W, height: H }}>
+              <i className="vox-front" style={{ transform: `translateZ(${D / 2}px)` }} />
+              <i className="vox-side" style={{ width: D, left: -D / 2, transform: "rotateY(-90deg)" }} />
+              <i className="vox-side is-right" style={{ width: D, left: W - D / 2, transform: "rotateY(90deg)" }} />
+              <i className="vox-top" style={{ height: D, top: -D / 2, transform: "rotateX(90deg)" }} />
+            </span>
+          );
+        })}
+        {MASCOT_EYES.map(([x, y], i) => (
+          <i
+            key={`e${i}`}
+            className="vox-eye"
+            style={{ left: x * u, top: y * u, width: u, height: u, transform: `translateZ(${2 * u + 0.6}px)` }}
+          />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+// Ferramenta: o logotipo da ferramenta principal da etapa; sem ferramenta, um pictograma literal
+function ToolIcon({ node }: { node: GNode }) {
+  const first = node.chips?.[0];
+  if (first && LOGOS[first]) {
+    return (
+      <span className="gnode-toolicon" aria-hidden="true">
+        <LogoChip id={first} />
+      </span>
+    );
+  }
+  // arquivo de vídeo (fita com furos), para a entrega do motion
+  return (
+    <span className="gnode-toolicon is-picto" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="14" rx="2" />
+        <path d="M7 5v14M17 5v14M3.5 9.5H7M3.5 14.5H7M17 9.5h3.5M17 14.5h3.5" />
+      </svg>
+    </span>
+  );
+}
 
 const enterSpring = { type: "spring" as const, stiffness: 50, damping: 15 };
 const PHOTO = "/joaomarcelo-profile.jpg";
@@ -736,7 +793,6 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
   const renderNode = (node: GNode) => {
     const [type, title, sub, ...details] = node.text[lang];
     const lane = flow.lanes.find((l) => l.id === node.lane)!;
-    const glyph = GLYPH[node.text.pt[0]] ?? "•";
     const tags = notes.filter((n) => n.anchor === node.id);
     return (
       <div
@@ -753,9 +809,9 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
           {node.kind === "me" ? (
             <img className="gnode-avatar" src={min(PHOTO)} alt="" loading="lazy" />
           ) : node.kind === "ai" ? (
-            <span className="gnode-orb" aria-hidden="true" />
+            <Mascot size={34} />
           ) : (
-            <span className="gnode-glyph" aria-hidden="true">{glyph}</span>
+            <ToolIcon node={node} />
           )}
           <div className="gnode-titles">
             <span className="gnode-lane">{lane.label[lang]}</span>
@@ -865,7 +921,7 @@ function Graph({ flow, lang, seen }: { flow: Flow; lang: Lang; seen: boolean }) 
           {t.legend.me}
         </li>
         <li>
-          <span className="legend-orb" aria-hidden="true" />
+          <Mascot size={18} />
           {t.legend.ai}
         </li>
         <li>

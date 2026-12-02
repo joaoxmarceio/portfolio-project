@@ -1154,3 +1154,118 @@ ul.gnote-log li.is-result::before {
     transition: none;
   }
 }
+
+/* ---------- Mascote do Claude em 3D (voxels em CSS) ---------- */
+.mascot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  perspective: 140px;
+}
+
+.mascot-rig {
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+  transform: rotateX(-18deg) rotateY(-26deg);
+  animation: mascot-turn 4.2s ease-in-out infinite alternate;
+}
+
+.vox {
+  position: absolute;
+  display: block;
+  transform-style: preserve-3d;
+}
+
+.vox i,
+.vox-eye {
+  position: absolute;
+  display: block;
+  backface-visibility: hidden;
+}
+
+.vox-front {
+  inset: 0;
+  background: #d97757;
+}
+
+.vox-side {
+  top: 0;
+  height: 100%;
+  background: #b5583c;
+}
+
+.vox-side.is-right {
+  background: #a44e34;
+}
+
+.vox-top {
+  left: 0;
+  width: 100%;
+  background: #eba083;
+}
+
+.vox-eye {
+  background: #141414;
+}
+
+@keyframes mascot-turn {
+  0% {
+    transform: rotateX(-14deg) rotateY(-30deg) translateY(0);
+  }
+  50% {
+    transform: rotateX(-10deg) rotateY(0deg) translateY(-1px);
+  }
+  100% {
+    transform: rotateX(-14deg) rotateY(30deg) translateY(0);
+  }
+}
+
+.graph-legend .mascot {
+  perspective: 80px;
+}
+
+/* ---------- Ícone das ferramentas: o logotipo da ferramenta principal ---------- */
+.gnode-toolicon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+
+.gnode-toolicon .logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.gnode-toolicon .logo svg {
+  width: 18px;
+  height: 18px;
+}
+
+.gnode-toolicon .logo.is-text {
+  font-size: 13px;
+}
+
+.gnode-toolicon.is-picto {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gnode-toolicon.is-picto svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-rig {
+    animation: none;
+  }
+}
