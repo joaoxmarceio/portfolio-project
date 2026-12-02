@@ -23,7 +23,7 @@ Em `.claude/skills/` (origem em `FONTES.md`). Papel de cada uma:
 
 Estas regras do projeto valem mais que as das skills:
 - Só entram trabalhos e imagens do João. Nada de banco de imagem (picsum, Aura.build), ícones externos (Iconify) nem imagem gerada.
-  - Exceção decidida pelo João em 01/12/2026: os logotipos das ferramentas na seção de IA (`src/components/ai-logos.ts`, Simple Icons, CC0). Não tirar; não usar em outras partes sem OK. Vault: `03-Projetos/Portfolio/Decisoes/Logotipos das ferramentas`.
+  - Exceção decidida pelo João em 01/12/2026: os logotipos das ferramentas na seção de IA (`src/components/ai-logos.ts`, Simple Icons, CC0) e, desde 02/12/2026, o mascote do Claude em 3D nas etapas de IA (`Mascot` em `src/components/AiFlows.tsx`). Não tirar; não usar em outras partes sem OK. Vault: `03-Projetos/Portfolio/Decisoes/Logotipos das ferramentas`.
 - Nada de dado inventado: números, datas, clientes, depoimentos.
 - A primeira tela (`portfolio-hero` em `src/app/page.tsx`) não muda.
 - Nenhum projeto sai do site.
